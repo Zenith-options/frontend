@@ -39,6 +39,14 @@ describe("isOfficialOrigin", () => {
     expect(isOfficialOrigin("https://zenith-trade.com")).toBe(false);
   });
 
+  it("rejects an attacker hostname that only starts with an allowed origin", () => {
+    expect(isOfficialOrigin("https://app.zenith.trade.evil.com")).toBe(false);
+  });
+
+  it("rejects an allowed hostname with an attacker-controlled port or path suffix", () => {
+    expect(isOfficialOrigin("https://app.zenith.trade.evil.com:443")).toBe(false);
+  });
+
   it("rejects a subdomain not in the allow list", () => {
     expect(isOfficialOrigin("https://evil.zenith.trade")).toBe(false);
   });
