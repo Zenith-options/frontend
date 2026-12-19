@@ -50,6 +50,22 @@ await executeContractCall(
 return <>{clearSign.dialog}</>;
 ```
 
+## Signing payload
+
+The wallet is asked to sign an EIP-712 typed-data object rather than a
+plain message. The request is built by the wallet signing helper and has
+the following shape:
+
+- **Domain**: `{ name: "Zenith", version: "1", chainId, verifyingContract }`,
+  where `verifyingContract` is the configured Zenith contract for the action.
+- **Primary type**: `ZenithIntent`.
+- **Fields**: `caller` (address), `action` (function name), `contract`
+  (contract id), `argsHash` (hash of the encoded arguments), and `nonce`.
+
+The wallet displays the typed-data fields for review, and the signed
+digest is checked against the reviewed transaction hash before the
+transaction is submitted.
+
 ## What is checked
 
 - Exactly one operation, and it is a contract invocation.

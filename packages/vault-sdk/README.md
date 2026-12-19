@@ -97,6 +97,25 @@ try {
 }
 ```
 
+### Type guard
+
+Prefer `isVaultSdkError` over `instanceof` when narrowing an unknown caught
+error. It checks a stable discriminant property rather than relying on the
+class identity, so it keeps working across bundling boundaries and duplicate
+installs of the package where `instanceof` may fail.
+
+```ts
+import { isVaultSdkError } from "@zenith-options/vault-sdk";
+
+try {
+  await vaults.withdraw("xlm-cc-v1", 100);
+} catch (err: unknown) {
+  if (isVaultSdkError(err) && err.kind === "queue_conflict") {
+    // err is narrowed to VaultSdkError
+  }
+}
+```
+
 ## Forward compatibility
 
 Enum-like fields (`strategy`, `riskRating`, `currentPhase`, `outcome`) are typed
