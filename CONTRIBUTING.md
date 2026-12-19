@@ -80,6 +80,8 @@ Before opening a PR, reproduce the CI check exactly:
 
 ```bash
 npm run lint:ci
+npm run typecheck  # runs tsc --noEmit
+npm test
 ```
 
 If that exits non-zero, fix or suppress (with an inline `eslint-disable`
