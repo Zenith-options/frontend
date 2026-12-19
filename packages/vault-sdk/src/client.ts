@@ -37,6 +37,8 @@ export interface VaultTransportResponse {
   body: unknown;
   /** Raw `Content-Type` header of the response, when the transport can observe it. */
   contentType?: string;
+  /** Raw `Retry-After` header of the response, when the transport can observe it. */
+  retryAfter?: string | null;
 }
 
 export type VaultTransport = (request: VaultTransportRequest) => Promise<VaultTransportResponse>;
@@ -130,12 +132,33 @@ const defaultTransport: VaultTransport = async ({ method, url, headers, body }) 
       }
     }
     
-    return { status: res.status, body: text ? parseJson(text) : undefined };
+    return {
+      status: res.status,
+      body: text ? parseJson(text) : undefined,
+      retryAfter: res.headers.get("Retry-After"),
+    };
   }
   
   // Should not reach here, but return 429 as fallback
   return { status: 429, body: undefined };
 };
+
+/**
+ * Parse a `Retry-After` header value into a number of seconds.
+ * Returns `undefined` when the header is absent or unparseable.
+ */
+function parseRetryAfterSeconds(header: string | null | undefined): number | undefined {
+  if (header === null || header === undefined) return undefined;
+  const trimmed = header.trim();
+  if (!trimmed) return undefined;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const date = new Date(trimmed);
+  if (!Number.isNaN(date.getTime())) {
+    const delaySeconds = Math.ceil((date.getTime() - Date.now()) / 1000);
+    return delaySeconds > 0 ? delaySeconds : 0;
+  }
+  return undefined;
+}
 
 function errorField(body: unknown, field: "code" | "message"): string | undefined {
   if (typeof body !== "object" || body === null) return undefined;
@@ -198,7 +221,9 @@ export function createVaultClient(options: VaultClientOptions): VaultClient {
         { status: res.status },
       );
     }
-    if (res.status < 200 || res.status > 299) throw httpError(res.status, errorCode(res.body));
+    if (res.status < 200 || res.status > 299) {
+      throw httpError(res.status, errorCode(res.body), parseRetryAfterSeconds(res.retryAfter));
+    }
     return res.body;
   }
 

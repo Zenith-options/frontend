@@ -10,9 +10,13 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ path: string[] }> | { path: string[] } };
 
+const IDEMPOTENT_METHODS = new Set(["GET", "HEAD"]);
+
 async function handle(req: Request, { params }: Ctx): Promise<Response> {
   const { path } = await params;
-  return proxy(req, path ?? []);
+  const method = req.method.toUpperCase();
+  const allowRetry = IDEMPOTENT_METHODS.has(method);
+  return proxy(req, path ?? [], { retryOn5xx: allowRetry });
 }
 
 export const GET = handle;

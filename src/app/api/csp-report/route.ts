@@ -41,8 +41,12 @@ export async function POST(req: Request): Promise<Response> {
     const text = await req.text();
     if (text.length > MAX_BYTES) return new Response(null, { status: 413 });
     body = JSON.parse(text);
-  } catch {
-    return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
+  } catch (err) {
+    // Log the parse error (never the raw body, which may contain URLs with
+    // query parameters) but still return 204 to avoid browser retry storms.
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[csp] failed to parse report body: ${message}`);
+    return new Response(null, { status: 204 });
   }
 
   const violations = normalizeReports(body);
