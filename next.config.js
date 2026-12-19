@@ -2,11 +2,23 @@
 const createNextIntlPlugin = require("next-intl/plugin");
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+// @next/mdx: allow .md/.mdx pages alongside the standard extensions.
+const withMDX = require("@next/mdx")({
+  extension: /\.mdx?$/,
+  options: {
+    remarkPlugins: [],
+    rehypePlugins: [],
+  },
+});
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
   swcMinify: true,
+
+  // Support MDX/Markdown pages in addition to the default extensions.
+  pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
 
   // Don't advertise the framework.
   poweredByHeader: false,
@@ -103,13 +115,18 @@ const nextConfig = {
         ...(config.resolve.fallback ?? {}),
         "sodium-native": false,
       };
+      // Disable webpack's worker chunk loading in client builds.
+      config.output = {
+        ...(config.output ?? {}),
+        workerChunkLoading: false,
+      };
     }
     return config;
   },
 };
 
 // Sentry is optional: wrap only when the SDK is installed.
-let exported = withNextIntl(nextConfig);
+let exported = withMDX(withNextIntl(nextConfig));
 try {
   const { withSentryConfig } = require("@sentry/nextjs");
   exported = withSentryConfig(exported, {

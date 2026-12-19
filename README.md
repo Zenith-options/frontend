@@ -249,6 +249,8 @@ Pages live under `src/app/[locale]/`. English is served unprefixed and
 Spanish and Portuguese at `/es/…` and `/pt/…`. See [docs/i18n.md](docs/i18n.md).
 Security headers and CSP: [docs/security-headers.md](docs/security-headers.md).
 Clear-signing: [docs/clear-signing.md](docs/clear-signing.md).
+Next.js configuration lives in a single file, `next.config.js` (headers, rewrites,
+and build settings); edit that file for any config change.
 
 ## Keyboard shortcuts
 

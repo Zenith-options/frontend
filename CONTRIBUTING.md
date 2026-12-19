@@ -11,7 +11,7 @@ pipeline, and branch protection setup.
 - [CI pipeline](#ci-pipeline)
 - [Bundle budgets](#bundle-budgets)
 - [Branch protection setup](#branch-protection-setup)
-- [Next.js config file (next.config.js is live)](#nextjs-config-file-nextconfigjs-is-live)
+- [Next.js config file (next.config.js)](#nextjs-config-file-nextconfigjs)
 - [TypeScript strictness](#typescript-strictness)
 - [Reporting a security vulnerability](#reporting-a-security-vulnerability)
 
@@ -51,8 +51,8 @@ alerts/live spot to actually load.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Next.js dev server with hot reload |
-| `npm run lint` | ESLint via `next lint` — advisory, warnings are allowed |
-| `npm run lint:ci` | Lint with `--max-warnings 0` (CI gate — warnings are failures) |
+| `npm run lint` | ESLint via `next lint` — advisory only; warnings are allowed and it can exit zero while CI fails |
+| `npm run lint:ci` | **The CI gate** — `next lint --max-warnings 0`; any warning fails the build |
 | `npm run typecheck` | `tsc --noEmit` — no emit, just types |
 | `npm test` | Vitest — runs all unit suites once (same as `vitest run`) |
 | `npm run test:watch` | Vitest in watch mode — re-runs affected suites on file save |
@@ -299,27 +299,22 @@ EOF
 
 ---
 
-## Next.js config file (next.config.js is live)
+## Next.js config file (next.config.js)
 
-The repo root contains three `next.config.*` files:
+The repo root contains a single Next.js config file:
 
 | File | Status |
 |---|---|
-| `next.config.js` | **Live — this is the file Next.js loads** |
-| `next.config.mjs` | Dead (not loaded) |
-| `next.config.ts` | Dead (not loaded) |
+| `next.config.js` | **The only Next.js config file — this is the file Next.js loads** |
 
-Next.js 14 resolves config files in this order:
-`next.config.js` → `next.config.mjs` → `next.config.ts`
+The previously duplicated `next.config.mjs` (MDX plugin setup) and
+`next.config.ts` (worker chunk-loading workaround) files were removed, and
+their unique settings were merged into `next.config.js`.
 
-Because `next.config.js` exists, it wins and the other two are never read.
 If you need to change build config — headers, redirects, webpack, Sentry
-wrapping, `next-intl` plugin — edit **`next.config.js`** only.
-
-The `.mjs` file contains only the MDX plugin setup and the `.ts` file
-contains only a worker chunk-loading workaround. Neither is active. They
-are kept for reference but should not be edited; if their settings are
-needed they should be merged into `next.config.js`.
+wrapping, `next-intl` plugin, MDX, or worker chunk loading — edit
+**`next.config.js`** only. Do not add a second `next.config.*` file; Next.js
+loads only one and the precedence is not obvious.
 
 ---
 
