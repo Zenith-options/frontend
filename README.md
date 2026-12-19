@@ -78,6 +78,12 @@ Run the [backend](https://github.com/Zenith-options/backend) alongside it
 alerts/live spot to actually load — without it, only the home page's local
 preview chain and the options chain's client-side BS fallback will render.
 
+In development, `npm run dev` probes the configured backend once at startup
+and logs a single warning naming the backend URL and port when it is not
+reachable (e.g. `http://localhost:8081`). The warning is a hint only — it
+never blocks startup and is not emitted in production builds. Start the
+backend on port 8081 and the warning goes away.
+
 ```bash
 npm run build   # production build
 npm run lint     # next lint

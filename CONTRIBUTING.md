@@ -52,15 +52,18 @@ alerts/live spot to actually load.
 |---|---|
 | `npm run dev` | Next.js dev server with hot reload |
 | `npm run lint` | ESLint via `next lint` — advisory, warnings are allowed |
-| `npm run lint:ci` | Lint with `--max-warnings 0` (CI gate — warnings are failures) |
+| `npm run lint:ci` | **CI gate** — lint with `--max-warnings 0`; any warning fails it |
 | `npm run typecheck` | `tsc --noEmit` — no emit, just types |
 | `npm test` | Vitest — runs all unit suites once (same as `vitest run`) |
 | `npm run test:watch` | Vitest in watch mode — re-runs affected suites on file save |
 | `npm run test:ci` | Vitest with coverage, JSON + lcov reporters (used in CI) |
+| `npm run test:jest` | Jest — runs only the Jest-owned suites (see [Testing](#testing)) |
 | `npm run build` | Production build (`next build`) |
 | `npm run size` | Bundle budget check against `.next/` output |
 | `npm run api:check` | Validate backend fixture contracts against Zod schemas |
+| `npm run backtest:vault` | Run the vault backtest script (`scripts/vault-backtest.ts`) |
 | `npm run storybook` | Storybook dev server at `:6006` |
+=======
 
 ### `npm run lint` vs `npm run lint:ci`
 
@@ -85,9 +88,36 @@ npm run lint:ci
 If that exits non-zero, fix or suppress (with an inline `eslint-disable`
 comment and a reason) every reported issue before pushing.
 
+### Pre-PR checklist
+
+Before opening a pull request, run and confirm all of these pass locally:
+
+```bash
+npm run lint:ci      # CI gate — warnings fail
+npm run typecheck
+npm test             # Vitest (default unit test runner)
+npm run test:jest    # Jest-owned suites
+```
+
+---
+
+## Testing
+
+**Vitest is the default runner for new unit tests.** Put new unit tests next
+to the code they cover using the `*.test.ts` / `*.test.tsx` naming convention;
+`npm test` (Vitest) picks them up.
+
+**Jest is scoped to a separate set of files.** `jest.config.js` only matches
+`__tests__/**` and `*.spec.*` files, and `vitest.config.ts` explicitly excludes
+those paths, so the two runners never claim the same file. If you add a test
+under `__tests__/` or with a `.spec.` suffix, it belongs to Jest and is run by
+`npm run test:jest` — not by `npm test`. Prefer Vitest unless you are
+deliberately extending the Jest suite.
+
 ---
 
 ## Scripts
+=======
 
 ### `scripts/ts-ext-loader.mjs` and `scripts/register.mjs`
 
@@ -117,9 +147,37 @@ They are retained for contributors who want to run Node's built-in test runner
 against `.ts` files. If you add such a workflow, update the relevant
 `package.json` script to include `--import ./scripts/register.mjs`.
 
+### Running the scripts
+
+The standalone scripts in `scripts/` are TypeScript files executed with `tsx`
+(which handles extensionless `.ts` imports natively). The `ts-ext-loader.mjs` /
+`register.mjs` chain is only needed if you run them under plain `node`; the
+`npm` scripts below do not require it.
+
+```bash
+# Validate backend fixture contracts against the Zod schemas
+# (requires the backend running on http://localhost:8081)
+npm run api:check
+# or directly:
+npx tsx scripts/api-check.ts
+
+# Run the vault backtest against a dataset file
+npm run backtest:vault -- --dataset path/to/dataset.json
+# or directly:
+npx tsx scripts/vault-backtest.ts --dataset path/to/dataset.json
+```
+
+If you invoke a script with `node` instead of `tsx`, register the loader first
+so extensionless TypeScript imports resolve:
+
+```bash
+node --import ./scripts/register.mjs scripts/api-check.ts
+```
+
 ---
 
 ## CI pipeline
+=======
 
 Every pull request targeting `main` triggers two workflows:
 

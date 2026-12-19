@@ -108,6 +108,32 @@ const nextConfig = {
   },
 };
 
+// Dev-only backend reachability probe (#622): warn once at startup when the
+// configured backend is unreachable so newcomers see a clear hint instead of
+// an opaque BFF error on the first data fetch. Never runs in production.
+if (process.env.NODE_ENV !== "production") {
+  const backendUrl =
+    process.env.NEXT_PUBLIC_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://localhost:8081";
+  let port = "8081";
+  try {
+    const parsed = new URL(backendUrl);
+    port = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
+  } catch {
+    // Malformed URL — fall back to the default port in the message.
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2000);
+  fetch(backendUrl, { method: "HEAD", signal: controller.signal })
+    .catch(() => {
+      console.warn(
+        `[dev] Backend not reachable at ${backendUrl} — start the backend on port ${port}`
+      );
+    })
+    .finally(() => clearTimeout(timer));
+}
+
 // Sentry is optional: wrap only when the SDK is installed.
 let exported = withNextIntl(nextConfig);
 try {
