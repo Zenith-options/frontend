@@ -10,7 +10,14 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname ?? new URL(".", import.meta.url).pathname, "../..");
-const policy = JSON.parse(readFileSync(resolve(ROOT, "security/license-policy.json"), "utf8"));
+const POLICY_FILE = resolve(ROOT, "security/license-policy.json");
+let policy;
+try {
+  policy = JSON.parse(readFileSync(POLICY_FILE, "utf8"));
+} catch (error) {
+  console.error(`Unable to read license policy at ${POLICY_FILE}: ${error.message}`);
+  process.exit(1);
+}
 const lock = JSON.parse(readFileSync(resolve(ROOT, "package-lock.json"), "utf8"));
 const productionOnly = process.argv.includes("--production");
 
