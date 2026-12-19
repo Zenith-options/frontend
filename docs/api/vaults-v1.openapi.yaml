@@ -52,6 +52,7 @@ paths:
             Cache-Control:
               description: Cache policy for CDNs and browsers.
               schema: { type: string, example: "public, max-age=30, stale-while-revalidate=60" }
+            X-Request-Id: { $ref: "#/components/headers/X-Request-Id" }
           content:
             application/json:
               schema:
@@ -140,6 +141,11 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,128}$" }
+  headers:
+    X-Request-Id:
+      description: Correlation identifier for the request, always set by the handler. Quote this value in support requests.
+      required: true
+      schema: { type: string, example: "req_01HZY3K9Q2M7V8X4T6B1N0C5DA" }
   responses:
     Error:
       description: Error. The code is one of the VaultErrorCode values.
