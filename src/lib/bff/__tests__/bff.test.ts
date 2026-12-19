@@ -273,6 +273,23 @@ describe("/api/bff/session", () => {
     expect(setCookies(res).some((c) => c.startsWith("zenith_csrf="))).toBe(true);
   });
 
+  it("GET returns a 401 error envelope when the upstream session cookie is absent", async () => {
+    upstream.mockResolvedValueOnce(ok({ wallet_address: WALLET }));
+    const res = await sessionGET(await req("/api/bff/session", { session: true }));
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Not signed in" });
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it("GET keeps the existing upstream 5xx response", async () => {
+    upstream.mockResolvedValueOnce(new Response("{}", { status: 503 }));
+    const res = await sessionGET(await req("/api/bff/session", { session: true }));
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Backend session check failed", upstreamStatus: 503 });
+  });
+
   it("GET validates the session with the backend and clears it on 401", async () => {
     upstream.mockResolvedValueOnce(ok({ wallet_address: WALLET }));
     expect(await (await sessionGET(await req("/api/bff/session", { session: true }))).json()).toMatchObject({ authenticated: true, wallet_address: WALLET });
