@@ -35,6 +35,21 @@ import { useFlag } from "../../../lib/flags";
 import { VaultHealthBadge } from "../../../components/VaultHealthBadge";
 import { SkeletonRows } from "../../../components/states/Skeleton";
 
+function VaultListSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading vaults"
+      style={{ border: "1px solid var(--border-default)", background: "var(--bg-raised)" }}
+    >
+      <span className="sr-only">Loading vaults…</span>
+      <SkeletonRows rows={5} rowHeight={56} columns={6} label="Loading vaults" testId="vaults-skeleton" />
+    </div>
+  );
+}
+
 const ABSENT = "—";
 
 /** Metrics where a smaller value is the better one, so the first click sorts ascending. */
@@ -96,11 +111,28 @@ function VaultsIndex() {
   useEffect(() => {
     if (!vaultsEnabled) return;
     let cancelled = false;
+    const controller = new AbortController();
     setError(null);
-    fetchVaults({ enabled: vaultsEnabled })
-      .then(v => { if (!cancelled) setVaults(v); })
-      .catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error"); });
-    return () => { cancelled = true; };
+    fetch("/api/public/vaults", { signal: controller.signal })
+      .then(res => {
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        return res.json();
+      })
+      .then((data: unknown) => {
+        if (cancelled) return;
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray((data as { vaults?: unknown })?.vaults)
+            ? (data as { vaults: VaultSummary[] }).vaults
+            : null;
+        if (!list) throw new Error("Unexpected response from /api/public/vaults");
+        setVaults(list as VaultSummary[]);
+      })
+      .catch(e => {
+        if (cancelled || (e instanceof DOMException && e.name === "AbortError")) return;
+        setError(e instanceof Error ? e.message : "Unknown error");
+      });
+    return () => { cancelled = true; controller.abort(); };
   }, [attempt, vaultsEnabled]);
 
   const underlyings = useMemo(
@@ -220,9 +252,9 @@ function VaultsIndex() {
 
           {/* Loading */}
           {loading && (
-            <div style={{ border: "1px solid var(--border-default)", background: "var(--bg-raised)" }}>
-              <SkeletonRows rows={5} rowHeight={56} columns={6} label="Loading vaults" testId="vaults-skeleton" />
-            </div>
+            <Suspense fallback={<VaultListSkeleton />}>
+              <VaultListSkeleton />
+            </Suspense>
           )}
 
           {/* Error with retry */}
