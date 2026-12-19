@@ -36,6 +36,18 @@ const { tx_id: withdrawTx, queued } = await vaults.withdraw("xlm-cc-v1", 100);
 Behind the frontend BFF, omit `getToken` and set `baseUrl` to the BFF prefix.
 The httpOnly session cookie is sent with `credentials: "same-origin"`.
 
+### Constructor options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `baseUrl` | `string` | — | Base URL of the vault API (or the BFF prefix). Required. |
+| `getToken` | `() => string \| Promise<string>` | — | Optional bearer token supplier. Omit behind the BFF. |
+| `transport` | `VaultTransport` | `fetch`-based | Optional custom transport, useful for tests and mock backends. |
+| `timeoutMs` | `number` | `10_000` | Per-request timeout in milliseconds, applied via `AbortSignal.timeout`. |
+
+A request that exceeds `timeoutMs` is aborted and surfaces as a
+`VaultSdkError` with `kind: "transport"` rather than a raw abort error.
+
 ### Custom transport
 
 ```ts
