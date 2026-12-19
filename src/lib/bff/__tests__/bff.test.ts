@@ -152,6 +152,20 @@ describe("proxy", () => {
     expect(res.headers.get("server-timing")).toMatch(/upstream;dur=/);
   });
 
+  it("forwards upstream error bodies and content type without unsafe headers", async () => {
+    upstream.mockResolvedValueOnce(new Response(JSON.stringify({ error: "invalid input" }), {
+      status: 422,
+      headers: { "content-type": "application/problem+json", "set-cookie": "backend-secret=1" },
+    }));
+
+    const res = await proxyGET(await req(proxied("/api/v1/positions"), { session: true }), ctx("api/v1/positions"));
+
+    expect(res.status).toBe(422);
+    expect(res.headers.get("content-type")).toBe("application/problem+json");
+    expect(await res.json()).toEqual({ error: "invalid input" });
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
   it("never attaches the token to auth:none paths", async () => {
     upstream.mockResolvedValueOnce(ok({ iv: 0.5 }));
     await proxyGET(await req(proxied("/api/v1/market/XLM/iv-atm"), { session: true }), ctx("api/v1/market/XLM/iv-atm"));
