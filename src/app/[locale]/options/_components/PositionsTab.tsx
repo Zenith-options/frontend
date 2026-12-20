@@ -36,10 +36,11 @@ export function PositionsTab({spot,vol,onBack}:Props){
                 </div>
               ):(
                 <table style={{width:"100%",borderCollapse:"collapse"}}>
+                  <caption className="sr-only">Open positions</caption>
                   <thead>
                     <tr style={{borderBottom:"1px solid var(--border-default)"}}>
                       {["Asset","Type","Side","Strike","Expiry","Qty","Δ","Γ","Θ","V",""].map(h=>(
-                        <th key={h} style={{padding:"6px 8px",fontSize:10,fontWeight:500,textTransform:"uppercase",
+                        <th key={h} scope="col" style={{padding:"6px 8px",fontSize:10,fontWeight:500,textTransform:"uppercase",
                           letterSpacing:"0.05em",color:"var(--text-lo)",textAlign:"right",background:"var(--bg-raised)"}}>{h}</th>
                       ))}
                     </tr>
@@ -50,7 +51,7 @@ export function PositionsTab({spot,vol,onBack}:Props){
                       const g=positionLiveGreeks(pos);
                       return(
                       <tr key={pos.id} style={{borderBottom:"1px solid var(--border-subtle)"}}>
-                        <td style={{padding:"8px",fontSize:12,fontWeight:600,color:"var(--text-hi)"}}>{pos.underlying}</td>
+                        <th scope="row" style={{padding:"8px",fontSize:12,fontWeight:600,color:"var(--text-hi)",textAlign:"left"}}>{pos.underlying}</th>
                         <td style={{padding:"8px 4px"}}>
                           <span style={{fontSize:10,fontWeight:600,padding:"2px 6px",borderRadius:0,
                             background:pos.position_type==="short"?"var(--put-dim)":"var(--call-dim)",

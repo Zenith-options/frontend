@@ -76,6 +76,9 @@ export function StrategiesTab(props:Props){
           onCancel={()=>setShowStrategyConfirm(false)}
           disabled={strategyInsufficientFunds||notSignedIn||submitting||!!tradeError}
           disabledReason={tradeError??(strategyInsufficientFunds?`Insufficient balance — needs $${fmtN(strategyRequiredFunds,2)}, have $${fmtN(balance,2)}.`:notSignedIn?"Connect your wallet to trade.":undefined)}
+          role="dialog"
+          ariaModal
+          ariaLabel={`Execute ${selectedStrategy.name}`}
         >
           {pricedLegs.map((leg,i)=>(
             <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"4px 0",fontSize:12}}>

@@ -106,36 +106,53 @@ function parseRetryAfter(header: string | null): number | null {
   return null;
 }
 
-const defaultTransport: VaultTransport = async ({ method, url, headers, body }) => {
-  let attempt = 0;
-  const maxAttempts = 3;
-  
-  while (attempt < maxAttempts) {
-    const res = await fetch(url, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: "same-origin",
-    });
-    const text = await res.text();
-    
-    // Handle 429 with Retry-After
-    if (res.status === 429 && attempt < maxAttempts - 1) {
-      const retryAfterHeader = res.headers.get("Retry-After");
-      const delayMs = parseRetryAfter(retryAfterHeader);
-      if (delayMs !== null && delayMs > 0) {
-        await new Promise(resolve => setTimeout(resolve, delayMs));
-        attempt++;
-        continue;
+function isAbortError(cause: unknown): boolean {
+  if (typeof cause !== "object" || cause === null) return false;
+  const name = (cause as { name?: unknown }).name;
+  return name === "AbortError" || name === "TimeoutError";
+}
+
+function createDefaultTransport(timeoutMs: number): VaultTransport {
+  return async ({ method, url, headers, body }) => {
+    let attempt = 0;
+    const maxAttempts = 3;
+
+    while (attempt < maxAttempts) {
+      const signal = AbortSignal.timeout(timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method,
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+          credentials: "same-origin",
+          signal,
+        });
+        const text = await res.text();
+
+        // Handle 429 with Retry-After
+        if (res.status === 429 && attempt < maxAttempts - 1) {
+          const retryAfterHeader = res.headers.get("Retry-After");
+          const delayMs = parseRetryAfter(retryAfterHeader);
+          if (delayMs !== null && delayMs > 0) {
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+            attempt++;
+            continue;
+          }
+        }
+
+        return { status: res.status, body: text ? parseJson(text) : undefined };
+      } catch (cause) {
+        if (isAbortError(cause)) {
+          throw timeoutError(timeoutMs, cause);
+        }
+        throw cause;
       }
     }
-    
-    return { status: res.status, body: text ? parseJson(text) : undefined };
-  }
-  
-  // Should not reach here, but return 429 as fallback
-  return { status: 429, body: undefined };
-};
+
+    // Should not reach here, but return 429 as fallback
+    return { status: 429, body: undefined };
+  };
+}
 
 function errorField(body: unknown, field: "code" | "message"): string | undefined {
   if (typeof body !== "object" || body === null) return undefined;
@@ -159,9 +176,9 @@ function assertPositive(value: number, name: string): void {
 
 export function createVaultClient(options: VaultClientOptions): VaultClient {
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
-  const transport = options.transport ?? defaultTransport;
   const timeoutMs = options.timeoutMs ?? DEFAULT_VAULT_TIMEOUT_MS;
   assertPositive(timeoutMs, "timeoutMs");
+  const transport = options.transport ?? createDefaultTransport(timeoutMs);
 
   async function send(method: "GET" | "POST", path: string, body?: unknown) {
     const headers: Record<string, string> = { accept: "application/json" };
@@ -172,14 +189,17 @@ export function createVaultClient(options: VaultClientOptions): VaultClient {
     // Each attempt is a fresh transport call, so a per-request timeout applies to every attempt separately.
     const maxRetries = method === "GET" ? RETRY_DELAYS_MS.length : 0;
     for (let attempt = 0; ; attempt++) {
+      const signal = AbortSignal.timeout(timeoutMs);
       try {
-        const res = await transport({ method, url: `${baseUrl}${path}`, headers, body });
+        const res = await transport({ method, url: `${baseUrl}${path}`, headers, body, signal });
         if (attempt < maxRetries && RETRYABLE_STATUSES.has(res.status)) {
           await sleep(RETRY_DELAYS_MS[attempt]);
           continue;
         }
         return res;
       } catch (cause) {
+        if (cause instanceof VaultSdkError) throw cause;
+        if (isAbortError(cause)) throw timeoutError(timeoutMs, cause);
         // A network error before any response is retried like a 5xx; 4xx responses never reach here.
         if (attempt < maxRetries) {
           await sleep(RETRY_DELAYS_MS[attempt]);

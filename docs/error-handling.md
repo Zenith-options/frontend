@@ -1,7 +1,9 @@
 # Error handling guide
 
 - Classify with `classifyError(err)` (`src/lib/errors.ts`): kinds are `network`, `auth`, `validation`, `insufficient_funds`, `rate_limited`, `server`, `wallet_rejected`, `contract`, `unknown`. Each has a user-facing message and recommended action.
-- Surface with `toast.fromError(err, { retry, context })` (`src/lib/toast.ts`). The queue is framework-agnostic, so stores and API code can call it. Identical toasts within 5s are merged (`×N`); errors persist until dismissed, success/info auto-dismiss.
+- Errors from the BFF proxy (`src/app/api/bff/[...path]/route.ts`, which delegates to `src/lib/bff/handlers.ts`) return the JSON envelope `{ "error": "<human-readable string>" }` with `Content-Type: application/json` and the status codes listed below. Upstream responses are streamed through verbatim and are not wrapped, so clients must handle both shapes.
+- Components render inline error states instead of relying on toasts: `src/app/[locale]/options/_components/StatusBar.tsx` and `src/app/[locale]/options/_components/TradeTicket.tsx` display their own error state in place.
+- Client-side Sentry capture is configured in `sentry.client.config.ts`: `Sentry.init` with `NEXT_PUBLIC_SENTRY_DSN`, release/environment from env, `tracesSampleRate` 0.2 in production and 1.0 otherwise, session replay disabled, tunnel `"/api/sentry-tunnel"`, and `beforeSend`/`beforeSendTransaction` running `scrubEvent` from `src/lib/scrubber.ts`.
 - Never write an empty `catch`. Either surface the error or leave a comment explaining the deliberate fallback.
 - Wrap independent page regions (chain, positions, charts) in `<RegionErrorBoundary region="...">`.
 

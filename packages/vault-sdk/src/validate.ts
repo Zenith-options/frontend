@@ -129,6 +129,9 @@ export function assertAmountPrecision(value: number, name = "amount"): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new VaultSdkError("validation", `${name} must be a finite number, received ${String(value)}`);
   }
+  if (value <= 0) {
+    throw new VaultSdkError("validation", `${name} must be greater than zero, received ${value}`);
+  }
   const scaled = Math.abs(value) * 10 ** MAX_FRACTIONAL_DIGITS;
   if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
     throw new VaultSdkError(
