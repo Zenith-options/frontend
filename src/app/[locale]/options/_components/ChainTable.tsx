@@ -4,7 +4,7 @@ import { memo, type KeyboardEvent } from "react";
 import { seededRandom, fmtN, fmtK } from "../../../../lib/pricing";
 import type { ChainRow, TradeState } from "./types";
 
-interface Props{chain:ChainRow[];chainLoading:boolean;setTrade:(t:TradeState)=>void;}
+interface Props{chain:ChainRow[];chainLoading:boolean;setTrade:(t:TradeState)=>void;market?:string;}
 
 // Focus ring only appears on keyboard focus; idle styling is unchanged.
 const FOCUS =
@@ -65,10 +65,10 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         {fmtN(row.call.premium + sp)}
       </div>
       <div className="cc brand">{(row.call.iv * 100).toFixed(1)}</div>
-      <div className={`strike-cell${isAtm ? " atm" : ""}`}>
+      <th scope="row" className={`strike-cell${isAtm ? " atm" : ""}`}>
         {fmtK(row.strike)}
         {isAtm && <div style={{ fontSize: 7, marginTop: 1, opacity: 0.6 }}>ATM</div>}
-      </div>
+      </th>
       <div className="cc brand">{(row.put.iv * 100).toFixed(1)}</div>
       <div
         className={`cc tradeable put ${FOCUS}`}
@@ -104,7 +104,7 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
 (prev, next) => prev.row === next.row && prev.isAtm === next.isAtm && prev.setTrade === next.setTrade);
 
 // ─── Table ─────────────────────────────────────────────────────────────────────
-function ChainTableImpl({ chain, chainLoading, setTrade }: Props) {
+function ChainTableImpl({ chain, chainLoading, setTrade, market }: Props) {
   const atmIdx = chain.findIndex((r) => !r.itmCall);
   return (
     <div style={{ flex: 1, overflowY: "auto" }}>
@@ -122,31 +122,37 @@ function ChainTableImpl({ chain, chainLoading, setTrade }: Props) {
           Loading chain…
         </div>
       ) : (
-        <>
-          {/* Headers */}
-          <div className="chain-header">
-            {["Vol", "OI", "Bid", "Ask", "IV"].map((h) => (
-              <div key={"c" + h} className="ch call">
-                {h}
-              </div>
+        <table className="chain-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+          <caption className="sr-only">
+            {market ? `Option chain for ${market}` : "Option chain"}
+          </caption>
+          <thead>
+            {/* Headers */}
+            <tr className="chain-header">
+              {["Vol", "OI", "Bid", "Ask", "IV"].map((h) => (
+                <th key={"c" + h} scope="col" className="ch call">
+                  {h}
+                </th>
+              ))}
+              <th scope="col" className="ch center">Strike</th>
+              {["IV", "Ask", "Bid", "OI", "Vol"].map((h) => (
+                <th key={"p" + h} scope="col" className="ch put">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {chain.map((row, i) => (
+              <ChainRowMemo
+                key={row.strike}
+                row={row}
+                isAtm={i === atmIdx}
+                setTrade={setTrade}
+              />
             ))}
-            <div className="ch center">Strike</div>
-            {["IV", "Ask", "Bid", "OI", "Vol"].map((h) => (
-              <div key={"p" + h} className="ch put">
-                {h}
-              </div>
-            ))}
-          </div>
-
-          {chain.map((row, i) => (
-            <ChainRowMemo
-              key={row.strike}
-              row={row}
-              isAtm={i === atmIdx}
-              setTrade={setTrade}
-            />
-          ))}
-        </>
+          </tbody>
+        </table>
       )}
     </div>
   );

@@ -11,6 +11,10 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname ?? new URL(".", import.meta.url).pathname, "../..");
+if (process.argv.length < 3) {
+  console.error("Usage: node scripts/security/audit-gate.mjs [--audit-json <file>] (reads security/audit-exceptions.json)");
+  process.exit(2);
+}
 const EXCEPTIONS_FILE = resolve(ROOT, "security/audit-exceptions.json");
 const BLOCKING = new Set(["high", "critical"]);
 

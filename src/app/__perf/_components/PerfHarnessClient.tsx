@@ -32,6 +32,15 @@ import { TabSwitchScenario } from "./TabSwitchScenario";
 
 const TICK_INTERVAL_MS = 16; // ~60 fps — one tick per animation frame
 
+type ScenarioId = "spot-tick" | "chain-update" | "position-mtm" | "tab-switch";
+
+const SCENARIOS: { id: ScenarioId; label: string }[] = [
+  { id: "spot-tick", label: "Spot tick" },
+  { id: "chain-update", label: "Chain update" },
+  { id: "position-mtm", label: "Position MTM" },
+  { id: "tab-switch", label: "Tab switch" },
+];
+
 // ─── State machine ─────────────────────────────────────────────────────────────
 type HarnessStatus = "idle" | "running" | "done" | "error";
 
@@ -104,8 +113,11 @@ export default function PerfHarnessClient() {
     error: null,
   });
 
-  // Scenario state setters — scenario components are always mounted so their
-  // profiler data starts accumulating as soon as we push ticks in.
+  // Currently selected scenario — only this one is mounted at a time so each
+  // scenario's timings are not polluted by the others' work.
+  const [selectedScenario, setSelectedScenario] = useState<ScenarioId>("spot-tick");
+
+  // Scenario state setters — only the active scenario's component is mounted.
   const [spotTick, setSpotTick] = useState<Parameters<typeof SpotTickScenario>[0]["tick"] | null>(null);
   const [chainRows, setChainRows] = useState<Parameters<typeof ChainUpdateScenario>[0]["rows"] | null>(null);
   const [mtmPositions, setMtmPositions] = useState<
@@ -121,6 +133,7 @@ export default function PerfHarnessClient() {
     dispatch({ type: "START" });
 
     // ── 1. Spot tick ──────────────────────────────────────────────────────────
+    setSelectedScenario("spot-tick");
     dispatch({ type: "SCENARIO_BEGIN", scenario: "spot-tick" });
     samplesRef.current = [];
     const spotTicks = generateSpotTicks();
@@ -135,6 +148,7 @@ export default function PerfHarnessClient() {
     });
 
     // ── 2. Chain update ───────────────────────────────────────────────────────
+    setSelectedScenario("chain-update");
     dispatch({ type: "SCENARIO_BEGIN", scenario: "chain-update" });
     samplesRef.current = [];
     const chainUpdates = generateChainUpdates();
@@ -149,6 +163,7 @@ export default function PerfHarnessClient() {
     });
 
     // ── 3. Position MTM ───────────────────────────────────────────────────────
+    setSelectedScenario("position-mtm");
     dispatch({ type: "SCENARIO_BEGIN", scenario: "position-mtm" });
     samplesRef.current = [];
     const mtmTicks = generatePositionMtmTicks();
@@ -163,6 +178,7 @@ export default function PerfHarnessClient() {
     });
 
     // ── 4. Tab switch ─────────────────────────────────────────────────────────
+    setSelectedScenario("tab-switch");
     dispatch({ type: "SCENARIO_BEGIN", scenario: "tab-switch" });
     samplesRef.current = [];
     const tabs = generateTabSwitches();
@@ -260,6 +276,45 @@ export default function PerfHarnessClient() {
         </div>
       )}
 
+      {/* Scenario selector — keyboard accessible, announces the active scenario */}
+      <div style={{ marginBottom: 16 }}>
+        <label
+          htmlFor="perf-scenario-select"
+          style={{ fontSize: 11, color: "#a0aec0", display: "block", marginBottom: 4 }}
+        >
+          Scenario
+        </label>
+        <select
+          id="perf-scenario-select"
+          value={selectedScenario}
+          onChange={(e) => setSelectedScenario(e.target.value as ScenarioId)}
+          disabled={state.status === "running"}
+          data-testid="scenario-select"
+          style={{
+            padding: "6px 10px",
+            borderRadius: 4,
+            border: "1px solid #2d3748",
+            background: "#1a202c",
+            color: "#e2e8f0",
+            fontSize: 12,
+            fontFamily: "monospace",
+          }}
+        >
+          {SCENARIOS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <span
+          aria-live="polite"
+          data-testid="active-scenario-label"
+          style={{ fontSize: 11, color: "#a0aec0", marginLeft: 12 }}
+        >
+          Active scenario: {SCENARIOS.find((s) => s.id === selectedScenario)?.label ?? selectedScenario}
+        </span>
+      </div>
+
       {/* Results table */}
       {state.results.length > 0 && (
         <section style={{ marginBottom: 32 }}>
@@ -268,12 +323,20 @@ export default function PerfHarnessClient() {
         </section>
       )}
 
-      {/* Hidden scenario fixtures — always mounted so Profiler data is collected */}
+      {/* Only the selected scenario is mounted so timings are not polluted */}
       <div style={{ display: "none" }} aria-hidden="true" data-testid="scenario-fixtures">
-        <SpotTickScenario tick={spotTick} onSample={onSample} />
-        <ChainUpdateScenario rows={chainRows} onSample={onSample} />
-        <PositionMtmScenario positions={mtmPositions} onSample={onSample} />
-        <TabSwitchScenario activeTab={activeTab} onSample={onSample} />
+        {selectedScenario === "spot-tick" && (
+          <SpotTickScenario tick={spotTick} onSample={onSample} />
+        )}
+        {selectedScenario === "chain-update" && (
+          <ChainUpdateScenario rows={chainRows} onSample={onSample} />
+        )}
+        {selectedScenario === "position-mtm" && (
+          <PositionMtmScenario positions={mtmPositions} onSample={onSample} />
+        )}
+        {selectedScenario === "tab-switch" && (
+          <TabSwitchScenario activeTab={activeTab} onSample={onSample} />
+        )}
       </div>
     </div>
   );

@@ -52,34 +52,26 @@ alerts/live spot to actually load.
 |---|---|
 | `npm run dev` | Next.js dev server with hot reload |
 | `npm run lint` | ESLint via `next lint` — advisory, warnings are allowed |
-| `npm run lint:ci` | Lint with `--max-warnings 0` (CI gate — warnings are failures) |
 | `npm run typecheck` | `tsc --noEmit` — no emit, just types |
 | `npm test` | Vitest — runs all unit suites once (same as `vitest run`) |
 | `npm run test:watch` | Vitest in watch mode — re-runs affected suites on file save |
-| `npm run test:ci` | Vitest with coverage, JSON + lcov reporters (used in CI) |
 | `npm run build` | Production build (`next build`) |
-| `npm run size` | Bundle budget check against `.next/` output |
-| `npm run api:check` | Validate backend fixture contracts against Zod schemas |
-| `npm run storybook` | Storybook dev server at `:6006` |
+| `npm run start` | Serve the production build |
 
-### `npm run lint` vs `npm run lint:ci`
+### `npm run lint` and CI strictness
 
-These two scripts run the same ESLint configuration but with different
-strictness:
+`npm run lint` runs `next lint` and allows warnings — it exits zero even with
+warnings. CI runs the same ESLint configuration with `--max-warnings 0`, so
+warnings are treated as errors there and exit non-zero.
 
-| Script | Command | Warnings |
-|---|---|---|
-| `npm run lint` | `next lint` | Allowed — exits zero even with warnings |
-| `npm run lint:ci` | `next lint --max-warnings 0` | Treated as errors — exits non-zero |
-
-**`npm run lint:ci` is the CI gate.** The `lint` job in `ci.yml` runs
-`npm run lint:ci`, so a PR that introduces any ESLint warning will fail CI
+**CI is the strict gate.** The `lint` job in `ci.yml` runs lint with
+`--max-warnings 0`, so a PR that introduces any ESLint warning will fail CI
 even if it passes locally with `npm run lint`.
 
 Before opening a PR, reproduce the CI check exactly:
 
 ```bash
-npm run lint:ci
+npx next lint --max-warnings 0
 ```
 
 If that exits non-zero, fix or suppress (with an inline `eslint-disable`
@@ -136,9 +128,9 @@ Four jobs run in **parallel**. All four must pass before a PR can be merged.
 
 | Job | Command | Failure condition |
 |---|---|---|
-| **lint** | `npm run lint:ci` | Any ESLint error or warning |
+| **lint** | `npx next lint --max-warnings 0` | Any ESLint error or warning |
 | **typecheck** | `npm run typecheck` | Any TypeScript error |
-| **unit** | `npm run test:ci` | Any failing test |
+| **unit** | `npm test` | Any failing test |
 | **build** | `npm run build` | Build failure |
 
 A coverage report artifact is uploaded on every run (14-day retention).
@@ -186,7 +178,7 @@ To check sizes locally:
 
 ```bash
 npm run build    # must run first — size-limit reads .next/
-npm run size
+npx size-limit
 ```
 
 To see what changed:

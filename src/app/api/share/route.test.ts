@@ -34,6 +34,12 @@ beforeEach(() => {
 });
 
 describe("POST /api/share", () => {
+  it("rejects a payload without the required url field", async () => {
+    const res = await post({});
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field: "url" });
+  });
+
   it("signs a card built from the sharer's own ledger, ignoring client-sent numbers", async () => {
     const res = await post({ kind: "trade", positionId: "p1", pnlPct: 9000, privacy: { hideAbsolutePnl: false } }, "tok");
     expect(res.status).toBe(200);

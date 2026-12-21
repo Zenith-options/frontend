@@ -22,12 +22,17 @@ export interface VaultErrorOptions {
   cause?: unknown;
 }
 
+const VAULT_SDK_ERROR_BRAND = "vault-sdk-error";
+
 export class VaultSdkError extends Error {
   readonly kind: VaultErrorKind;
   readonly status?: number;
   readonly code?: string;
   readonly retryAfter?: number;
   readonly cause?: unknown;
+  /** Stable discriminant used by {@link isVaultSdkError} across module boundaries. */
+  readonly isVaultSdkError: true = true;
+  readonly errorBrand: typeof VAULT_SDK_ERROR_BRAND = VAULT_SDK_ERROR_BRAND;
 
   constructor(kind: VaultErrorKind, message: string, options: VaultErrorOptions = {}) {
     super(message);
@@ -53,6 +58,20 @@ export function parseRetryAfter(value: string | null | undefined): number | unde
   if (Number.isNaN(date)) return undefined;
   const seconds = Math.max(0, (date - Date.now()) / 1000);
   return Number.isFinite(seconds) ? seconds : undefined;
+}
+
+/**
+ * Narrows an unknown value to a {@link VaultSdkError} using a stable discriminant
+ * property rather than `instanceof`, so it works across bundling and duplicate installs.
+ */
+export function isVaultSdkError(error: unknown): error is VaultSdkError {
+  if (typeof error !== "object" || error === null) return false;
+  const candidate = error as { isVaultSdkError?: unknown; errorBrand?: unknown; kind?: unknown };
+  return (
+    candidate.isVaultSdkError === true &&
+    candidate.errorBrand === VAULT_SDK_ERROR_BRAND &&
+    typeof candidate.kind === "string"
+  );
 }
 
 /** Maps a non-2xx HTTP status to the SDK error taxonomy. `detail` is the backend message or status text. */

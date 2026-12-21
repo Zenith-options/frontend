@@ -36,7 +36,7 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/VaultSummary" }
         "401": { $ref: "#/components/responses/Error" }
-        "429": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Error" }
   /public/vaults:
     get:
@@ -64,6 +64,7 @@ paths:
                       limit: { type: integer }
                       nextCursor: { type: string, nullable: true }
                       total: { type: integer }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /vaults/{id}:
     get:
       operationId: getVault
@@ -78,7 +79,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/VaultDetail" }
         "404": { $ref: "#/components/responses/Error" }
-        "429": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Error" }
   /vaults/{id}/deposit:
     post:
@@ -102,7 +103,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
-        "429": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Error" }
   /vaults/{id}/withdraw:
     post:
@@ -127,7 +128,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
-        "429": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
@@ -140,9 +141,20 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,128}$" }
+  headers:
+    RetryAfter:
+      description: Seconds to wait before retrying the request.
+      schema: { type: integer, minimum: 0 }
   responses:
     Error:
       description: Error. The code is one of the VaultErrorCode values.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+    RateLimited:
+      description: Too many requests. The caller has exceeded the rate limit for this route.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorBody" }
