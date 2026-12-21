@@ -57,7 +57,7 @@ function MarketHeaderImpl({sym,setSym,spot,vol,market,expiries,expiry,setExpiry}
             <div key={m.sym} style={{display:"flex",alignItems:"center",
               background:sym===m.sym?"var(--bg-overlay)":"transparent",
               borderBottom:sym===m.sym?"2px solid var(--brand)":"2px solid transparent"}}>
-              <button onClick={()=>setSym(m.sym)} style={{
+              <button onClick={()=>setSym(m.sym)} aria-pressed={sym===m.sym} style={{
                 padding:"4px 4px 4px 10px",border:"none",background:"none",cursor:"pointer",
                 fontSize:12,fontWeight:600,transition:"all 120ms",
                 color:sym===m.sym?"var(--text-hi)":"var(--text-mid)",
@@ -77,7 +77,7 @@ function MarketHeaderImpl({sym,setSym,spot,vol,market,expiries,expiry,setExpiry}
         </div>
         <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:4}}>
           {expiries.map(e=>(
-            <button key={e.label} onClick={()=>setExpiry(e)} style={{
+            <button key={e.label} onClick={()=>setExpiry(e)} aria-pressed={expiry.label===e.label} style={{
               padding:"3px 7px",border:"none",borderRadius:0,cursor:"pointer",fontSize:11,
               background:expiry.label===e.label?"var(--atm-dim)":"transparent",
               color:expiry.label===e.label?"var(--atm)":"var(--text-lo)",

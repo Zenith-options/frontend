@@ -1,32 +1,63 @@
 "use client";
 
-import { memo } from "react";
-import { useBackendData } from "../../../../lib/context/BackendDataContext";
-import { useHydrated } from "../../../../lib/useHydrated";
-import type { ViewTab } from "./types";
+import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 
-interface Props{viewTab:ViewTab;setViewTab:(t:ViewTab)=>void;sym:string;expiryLabel:string;strikes:number;}
+export type OptionsView = "chain" | "positions" | "orders" | "history";
 
-function ViewTabsImpl({viewTab,setViewTab,sym,expiryLabel,strikes}:Props){
-  const hydrated=useHydrated();
-  const {positions:backendPositions}=useBackendData();
-  const expiry={label:expiryLabel};
-  const chain={length:strikes};
-  return(
-          <div style={{display:"flex",borderBottom:"1px solid var(--border-default)",padding:"0 8px",background:"var(--bg-raised)"}}>
-            {(["chain","positions","strategies","surface"] as const).map(tab=>(
-              <button key={tab} onClick={()=>setViewTab(tab)} className="focus-ring" style={{
-                padding:"8px 14px",border:"none",background:"transparent",cursor:"pointer",
-                fontSize:12,fontWeight:500,textTransform:"capitalize",
-                color:viewTab===tab?"var(--text-hi)":"var(--text-lo)",
-                borderBottom:viewTab===tab?"2px solid var(--brand)":"2px solid transparent",
-                marginBottom:-1,
-              }}>{tab}{tab==="positions"&&hydrated&&backendPositions.length>0?` (${backendPositions.length})`:""}</button>
-            ))}
-            <div style={{marginLeft:"auto",display:"flex",alignItems:"center",paddingRight:4}}>
-              <span style={{fontSize:10,color:"var(--text-lo)"}}>{sym}-USD · {expiry.label} · {chain.length} strikes · Click ask to buy, bid to write</span>
-            </div>
-          </div>
+interface ViewTabsProps {
+  active: OptionsView;
+  onChange: (view: OptionsView) => void;
+  counts?: Partial<Record<OptionsView, number>>;
+}
+
+const VIEWS: OptionsView[] = ["chain", "positions", "orders", "history"];
+
+export function ViewTabs({ active, onChange, counts }: ViewTabsProps) {
+  const t = useTranslations("options");
+
+  return (
+    <div
+      role="tablist"
+      aria-label={t("views.label")}
+      className="flex items-center gap-1 border-b border-border"
+    >
+      {VIEWS.map((view) => {
+        const isActive = active === view;
+        const count = counts?.[view];
+        return (
+          <button
+            key={view}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            aria-label={t(`views.${view}`)}
+            onClick={() => onChange(view)}
+            className={cn(
+              "relative px-3 py-2 text-sm font-medium transition-colors",
+              isActive
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <span>{t(`views.${view}`)}</span>
+            {typeof count === "number" && count > 0 && (
+              <span
+                aria-hidden="true"
+                className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs"
+              >
+                {count}
+              </span>
+            )}
+            {isActive && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 -bottom-px h-0.5 bg-primary"
+              />
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }
-export const ViewTabs=memo(ViewTabsImpl);

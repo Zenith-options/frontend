@@ -45,9 +45,8 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
+        aria-label={`Write call at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "call", mode: "write" })}
-        role="button"
-        tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "write" }); } }}
       >
         {fmtN(Math.max(0, row.call.premium - sp))}
@@ -57,9 +56,8 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         role="button"
         tabIndex={0}
         title="Click to buy"
+        aria-label={`Buy call at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "call", mode: "buy" })}
-        role="button"
-        tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "buy" }); } }}
       >
         {fmtN(row.call.premium + sp)}
@@ -75,9 +73,8 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         role="button"
         tabIndex={0}
         title="Click to buy"
+        aria-label={`Buy put at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "put", mode: "buy" })}
-        role="button"
-        tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "buy" }); } }}
       >
         {fmtN(row.put.premium + sp)}
@@ -87,9 +84,8 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
+        aria-label={`Write put at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "put", mode: "write" })}
-        role="button"
-        tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "write" }); } }}
       >
         {fmtN(Math.max(0, row.put.premium - sp))}
