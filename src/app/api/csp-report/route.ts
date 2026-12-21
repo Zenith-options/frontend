@@ -41,7 +41,9 @@ export async function POST(req: Request): Promise<Response> {
     const text = await req.text();
     if (text.length > MAX_BYTES) return new Response(null, { status: 413 });
     body = JSON.parse(text);
-  } catch {
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "unknown error";
+    console.warn(`[csp] malformed report: invalid JSON (${reason})`);
     return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
   }
 
@@ -50,11 +52,8 @@ export async function POST(req: Request): Promise<Response> {
     // Body parsed as JSON but matched neither the Reporting API array format
     // nor the legacy csp-report object format.
     const shape = Array.isArray(body) ? "array" : "object";
-    const keys = !Array.isArray(body) ? Object.keys(body as Record<string, unknown>).join(", ") || "(no keys)" : undefined;
-    console.warn(
-      `[csp] schema validation failed: unrecognised report shape (${shape}${keys ? `; keys: ${keys}` : ""})`
-    );
-    return new Response(null, { status: 204 });
+    console.warn(`[csp] malformed report: unrecognised report shape (${shape})`);
+    return NextResponse.json({ error: "unrecognised report shape" }, { status: 400 });
   }
   for (const v of violations) {
     if (EXTENSION_SCHEMES.test(v.blockedUri) || EXTENSION_SCHEMES.test(v.sourceFile ?? "")) continue;

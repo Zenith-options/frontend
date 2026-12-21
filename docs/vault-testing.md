@@ -5,13 +5,21 @@ harness for issue #203 and records what exists in this repo today, what is
 blocked on other repos, and the invariants the harness must enforce before the
 vaults flag leaves canary.
 
+## Running contract tests
+
+Run this command from the repository root:
+
+```bash
+cargo test --manifest-path contracts/Cargo.toml
+```
+
 ## Layers
 
 The vault stack runs through four layers. Each needs its own test layer:
 
 | Layer | Lives in | Status in this repo |
 |---|---|---|
-| Soroban vault contracts | Contracts repo (not here) | Not present. `contracts/` only holds `fixtures/` (API schemas) and `perf/` |
+| Soroban vault contracts | Contracts repo (not here) | Not present. the Cargo workspace lives under `contracts/` |
 | Indexer | Backend repo (not here) | Not present |
 | Vault API | Backend repo (`/api/v1/vaults`, not here) | Not present. `e2e/mockBackend.ts` has no vault routes |
 | Frontend adapter | `src/lib/api/vaults.ts` | Mock only. The `live` branch of every function throws |
