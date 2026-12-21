@@ -7,8 +7,10 @@ import type { ChainRow, TradeState } from "./types";
 interface Props{chain:ChainRow[];chainLoading:boolean;setTrade:(t:TradeState)=>void;market?:string;}
 
 // Focus ring only appears on keyboard focus; idle styling is unchanged.
+// Uses a solid 2px outline (not a box-shadow ring) so the indicator stays
+// visible against the dark surfaces and meets WCAG 2.2 focus-appearance.
 const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--brand)]";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--brand)]";
 
 // Keyboard activation for the clickable cells (they are role="button" divs).
 const onKey = (fn: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {

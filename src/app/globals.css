@@ -80,6 +80,9 @@ html[data-motion="reduce"] *::after {
   --color-brand:   #b59665;
   --color-warning: var(--color-option-atm);
 
+  /* ── Focus ring ─────────────────────────────────────────────────── */
+  --color-focus-ring: #f3eee3;
+
   /* ── Heat maps ──────────────────────────────────────────────────── */
   --color-heat-seq-lo:  #362a14;
   --color-heat-seq-hi:  #e8d6a8;
@@ -142,6 +145,8 @@ html[data-motion="reduce"] *::after {
   --color-option-atm:  #7a5c22;
   --color-brand:       #7a5c22;
 
+  --color-focus-ring: #1a1812;
+
   --color-heat-seq-lo:  #f3e9cf;
   --color-heat-seq-hi:  #6b4a14;
   --color-heat-div-mid: #efeae0;
@@ -168,6 +173,8 @@ html[data-motion="reduce"] *::after {
   --color-option-atm:  #ffd740;
   --color-brand:       #ffd740;
 
+  --color-focus-ring: #ffd740;
+
   --color-heat-seq-lo:  #1a1a1a;
   --color-heat-seq-hi:  #ffffff;
   --color-heat-div-mid: #1a1a1a;
@@ -187,12 +194,23 @@ html[data-motion="reduce"] *::after {
 /*
  * Shared keyboard focus ring. Applied as `className="focus-ring"` on
  * interactive elements; only shows for keyboard focus (:focus-visible) and
- * uses the brand token so it stays visible on raised and base surfaces.
+ * uses the focus-ring token so it stays visible on raised and base surfaces.
  */
 .focus-ring:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+/*
+ * Global keyboard focus indicator (#643). Ensures every interactive control
+ * shows a visible ring on dark surfaces even when a component does not opt
+ * into `.focus-ring`. Only applies to keyboard focus (:focus-visible) so
+ * mouse users are unaffected.
+ */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
 html,
@@ -220,6 +238,6 @@ body {
 .view-tab:focus-visible,
 .cc.tradeable:focus-visible,
 .skip-link:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
