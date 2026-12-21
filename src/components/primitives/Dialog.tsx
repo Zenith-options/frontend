@@ -18,27 +18,47 @@ interface DialogProps {
 export function Dialog({ open, onClose, title, description, children, width = 480 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<Element | null>(null);
+  const idRef = useRef<string>(`dialog-${Math.random().toString(36).slice(2, 9)}`);
+  const titleId = `${idRef.current}-title`;
+  const descId = `${idRef.current}-desc`;
 
   // Save trigger and trap focus when opened
   useEffect(() => {
     if (!open) return;
     triggerRef.current = document.activeElement;
 
-    // Focus first focusable element
     const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    const el = dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE);
-    el?.focus();
+    const getFocusable = () =>
+      Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
+        el => el.offsetParent !== null || el === document.activeElement
+      );
+
+    // Focus first focusable element inside the dialog (fall back to the dialog itself)
+    const initial = getFocusable()[0];
+    if (initial) {
+      initial.focus();
+    } else {
+      dialogRef.current?.focus();
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
       if (e.key !== "Tab") return;
-      const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-      if (focusable.length === 0) return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        e.preventDefault();
+        dialogRef.current?.focus();
+        return;
+      }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (!dialogRef.current?.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
         e.preventDefault(); last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && active === last) {
         e.preventDefault(); first.focus();
       }
     };
@@ -70,8 +90,9 @@ export function Dialog({ open, onClose, title, description, children, width = 48
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="dialog-title"
-        aria-describedby={description ? "dialog-desc" : undefined}
+        aria-labelledby={titleId}
+        aria-describedby={description ? descId : undefined}
+        tabIndex={-1}
         style={{
           width, maxWidth: "90vw",
           background: "var(--bg-raised)",
@@ -82,11 +103,11 @@ export function Dialog({ open, onClose, title, description, children, width = 48
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
           <div>
-            <h2 id="dialog-title" style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-hi)" }}>
+            <h2 id={titleId} style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-hi)" }}>
               {title}
             </h2>
             {description && (
-              <p id="dialog-desc" style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-mid)" }}>
+              <p id={descId} style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-mid)" }}>
                 {description}
               </p>
             )}

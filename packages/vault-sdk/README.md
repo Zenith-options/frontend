@@ -36,6 +36,18 @@ const { tx_id: withdrawTx, queued } = await vaults.withdraw("xlm-cc-v1", 100);
 Behind the frontend BFF, omit `getToken` and set `baseUrl` to the BFF prefix.
 The httpOnly session cookie is sent with `credentials: "same-origin"`.
 
+### Constructor options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `baseUrl` | `string` | — | Base URL of the vault API (or the BFF prefix). Required. |
+| `getToken` | `() => string \| Promise<string>` | — | Optional bearer token supplier. Omit behind the BFF. |
+| `transport` | `VaultTransport` | `fetch`-based | Optional custom transport, useful for tests and mock backends. |
+| `timeoutMs` | `number` | `10_000` | Per-request timeout in milliseconds, applied via `AbortSignal.timeout`. |
+
+A request that exceeds `timeoutMs` is aborted and surfaces as a
+`VaultSdkError` with `kind: "transport"` rather than a raw abort error.
+
 ### Custom transport
 
 ```ts
@@ -58,8 +70,9 @@ const vaults = createVaultClient({ baseUrl: "http://mock", transport });
 | `deposit(id, amount)` | `POST /api/v1/vaults/{id}/deposit` | `{ tx_id }` |
 | `withdraw(id, shares)` | `POST /api/v1/vaults/{id}/withdraw` | `{ tx_id, queued }` |
 
-`amount` and `shares` must be positive finite numbers. Anything else throws a
-`validation` error before a request is sent.
+`amount` and `shares` must be finite numbers strictly greater than zero (the
+minimum accepted value is `1`; `0` and negative values are rejected). Anything
+else throws a `validation` error before a request is sent.
 
 ## Errors
 
@@ -93,6 +106,25 @@ try {
 } catch (err) {
   if (err instanceof VaultSdkError && err.kind === "queue_conflict") {
     // show "withdrawal window closed" UI
+  }
+}
+```
+
+### Type guard
+
+Prefer `isVaultSdkError` over `instanceof` when narrowing an unknown caught
+error. It checks a stable discriminant property rather than relying on the
+class identity, so it keeps working across bundling boundaries and duplicate
+installs of the package where `instanceof` may fail.
+
+```ts
+import { isVaultSdkError } from "@zenith-options/vault-sdk";
+
+try {
+  await vaults.withdraw("xlm-cc-v1", 100);
+} catch (err: unknown) {
+  if (isVaultSdkError(err) && err.kind === "queue_conflict") {
+    // err is narrowed to VaultSdkError
   }
 }
 ```

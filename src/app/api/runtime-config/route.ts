@@ -70,6 +70,7 @@ export async function GET(): Promise<Response> {
   }
 
   // No upstream — read directly from process.env.
+  // Keys are aligned with what src/env.ts and the client components consume.
   const config: RuntimeConfig = {
     apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081",
     rpcUrl: process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org",
