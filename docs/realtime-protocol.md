@@ -1,68 +1,51 @@
 # Realtime Protocol
 
-This document describes the shared WebSocket connection used by the app for live
-market and vault data. The connection is owned by a single context
-(`src/lib/context/SpotFeedContext.tsx`); components never touch the raw socket
-and instead consume typed hooks/selectors.
+This document describes the realtime WebSocket client used by the app for live
+market and vault data. The client is a per-`(channel, params)` ref-counted
+client (`src/lib/realtime/client.ts`): each distinct subscription opens its own
+WebSocket via a `ChannelAdapter`, and components consume typed hooks/selectors
+rather than touching the raw socket.
 
 ## Connection
 
-The socket URL comes from the `NEXT_PUBLIC_SPOT_FEED_WS_URL` build-time env var.
-If it is unset, no connection is opened. The client opens a single connection
-and multiplexes all topics over it. Subscriptions are lazy (created on first
-consumer, released on unmount).
+Each subscription opens one WebSocket. The URL is produced by the channel
+adapter's `url(params)` function; if no URL can be produced, no connection is
+opened. Subscriptions are lazy (created on first consumer, released on unmount)
+and ref-counted, so multiple consumers of the same `(channel, params)` share a
+single socket.
 
-Client implementation: `src/lib/context/SpotFeedContext.tsx`
-(`SpotFeedProvider`, `useSpotFeed`, `useVaultTicks`). Note that
-`src/lib/realtime/` is a separate per-channel client that does not use this
-envelope and has no current consumers; do not build against it.
+Client implementation: `src/lib/realtime/client.ts` and the channel adapters
+(`ChannelAdapter` provides `url(params)`, `parse(raw)`, and `tickIntervalMs`).
 
 ## Message envelope
 
-Every frame, in both directions, is JSON with a `v` field. The client only
-accepts server frames where `v === 1` and silently drops anything else.
+There is no shared envelope. The client does not inspect a `v` field and does
+not require any particular top-level shape; whatever the server sends is
+handed to the channel adapter's `parse(raw)` function, which is responsible for
+interpreting the frame.
 
 ### Client → server
 
-The client sends two frame shapes:
+The client sends **no frames at all**: no subscribe, no unsubscribe, no
+heartbeat, no ack. Subscriptions are expressed purely by opening and closing
+the socket.
 
-```jsonc
-{ "v": 1, "op": "subscribe",   "topic": "vault:0xabc" }
-{ "v": 1, "op": "unsubscribe", "topic": "vault:0xabc" }
-```
-
-| Field   | Type   | Description                                                        |
-|---------|--------|--------------------------------------------------------------------|
-| `v`     | number | Schema version. Always `1`.                                        |
-| `op`    | string | `"subscribe"` or `"unsubscribe"`.                                  |
-| `topic` | string | Topic key, e.g. `vault:<vaultId>`.                                 |
-
-`subscribe` is sent when the first consumer of a topic mounts, and again for
-every active topic after each (re)connect. `unsubscribe` is sent when the last
-consumer of a topic unmounts. The client sends no other frames (no heartbeat,
-no ack).
+> **Removed:** the previously documented
+> `{ "v": 1, "op": "subscribe" | "unsubscribe", "topic": "vault:0xabc" }`
+> frames were removed from the client. Backend implementers should ignore
+> them (and should not expect to receive them).
 
 ### Server → client
 
-```jsonc
-{
-  "v": 1,                  // schema version, aligned with vault event schema
-  "topic": "vault:0xabc",  // subscription topic key
-  "type": "vault.tick",    // message type
-  "ts": 1717171717000,     // server timestamp (ms since epoch, authoritative)
-  "data": { /* type-specific payload */ }
-}
-```
+The client expects raw frames that its channel adapter can parse. For each
+incoming message the client calls `parse(raw)`:
 
-| Field   | Type   | Description                                                           |
-|---------|--------|-----------------------------------------------------------------------|
-| `v`     | number | Must be `1`. Other values are dropped.                                |
-| `topic` | string | Topic key. Vault topics are `vault:<vaultId>`.                        |
-| `type`  | string | Message type. The client dispatches on `vault.tick`; others are passed to topic handlers. |
-| `ts`    | number | Server time in ms since epoch. Used for clock-skew correction.        |
-| `data`  | object | Type-specific payload (see below).                                    |
+- If `parse(raw)` returns a value, it is delivered to subscribers.
+- If `parse(raw)` throws, the frame is dropped and the socket is kept open.
 
-Frames that fail to parse as JSON are ignored.
+There is no `v === 1` envelope check in the client; any versioning or shape
+validation is the adapter's responsibility. Frames that fail to parse as JSON
+are dropped by the adapter.
 
 ### `vault.tick` payload
 
@@ -91,9 +74,13 @@ The payload is cast to its type without runtime validation.
 
 ## Subscription lifecycle
 
-- Topics are subscribed lazily on first consumer and released on unmount.
-- On socket drop the client marks data stale/offline and reconnects with
-exponential backoff; on resume it re-subscribes to active topics.
+- Subscriptions are created lazily on first consumer and released when the
+last consumer unmounts (ref-counted per `(channel, params)`).
+- Data is marked stale if no frame arrives within
+`tickIntervalMs * staleFactor`.
+- On socket drop the client reconnects with jittered exponential backoff, and
+also reconnects when the page becomes visible again or the browser comes back
+online (`visibilitychange` / `online`).
 - First paint uses server data (SSR/hydration safe), then hydrates to live
 values without layout shift.
 
