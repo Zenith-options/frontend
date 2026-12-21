@@ -5,7 +5,7 @@ import { seededRandom, fmtN, fmtK } from "../../../../lib/pricing";
 import type { ChainRow, TradeState } from "./types";
 import { chainRowLabel } from "./types";
 
-interface Props{chain:ChainRow[];chainLoading:boolean;setTrade:(t:TradeState)=>void;}
+interface Props{chain:ChainRow[];chainLoading:boolean;setTrade:(t:TradeState)=>void;market?:string;}
 
 // Focus ring only appears on keyboard focus; idle styling is unchanged.
 const FOCUS =
@@ -37,7 +37,7 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
   const label = chainRowLabel(row);
   const activate = () => setTrade({ row, side: "call", mode: "buy" });
   return (
-    <div
+    <tr
       key={row.strike}
       role="row"
       tabIndex={0}
@@ -51,9 +51,9 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         }
       }}
     >
-      <div className="cc" role="gridcell" aria-label={`${label}, volume ${vol}`}>{vol}</div>
-      <div className="cc" role="gridcell" aria-label={`${label}, open interest ${oi}`}>{oi.toLocaleString()}</div>
-      <div
+      <td className="cc" role="gridcell" aria-label={`${label}, volume ${vol}`}>{vol}</td>
+      <td className="cc" role="gridcell" aria-label={`${label}, open interest ${oi}`}>{oi.toLocaleString()}</td>
+      <td
         className={`cc tradeable call ${FOCUS}`}
         role="button"
         tabIndex={0}
@@ -63,8 +63,8 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "write" }); } }}
       >
         {fmtN(Math.max(0, row.call.premium - sp))}
-      </div>
-      <div
+      </td>
+      <td
         className={`cc tradeable call ${FOCUS}`}
         role="button"
         tabIndex={0}
@@ -74,14 +74,14 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "buy" }); } }}
       >
         {fmtN(row.call.premium + sp)}
-      </div>
-      <div className="cc brand" role="gridcell" aria-label={`${label}, call implied volatility ${(row.call.iv * 100).toFixed(1)} percent`}>{(row.call.iv * 100).toFixed(1)}</div>
-      <div className={`strike-cell${isAtm ? " atm" : ""}`} role="gridcell" aria-label={`${label}${isAtm ? ", at the money" : ""}`}>
+      </td>
+      <td className="cc brand" role="gridcell" aria-label={`${label}, call implied volatility ${(row.call.iv * 100).toFixed(1)} percent`}>{(row.call.iv * 100).toFixed(1)}</td>
+      <th scope="row" className={`strike-cell${isAtm ? " atm" : ""}`} aria-label={`${label}${isAtm ? ", at the money" : ""}`}>
         {fmtK(row.strike)}
         {isAtm && <div style={{ fontSize: 7, marginTop: 1, opacity: 0.6 }}>ATM</div>}
-      </div>
-      <div className="cc brand" role="gridcell" aria-label={`${label}, put implied volatility ${(row.put.iv * 100).toFixed(1)} percent`}>{(row.put.iv * 100).toFixed(1)}</div>
-      <div
+      </th>
+      <td className="cc brand" role="gridcell" aria-label={`${label}, put implied volatility ${(row.put.iv * 100).toFixed(1)} percent`}>{(row.put.iv * 100).toFixed(1)}</td>
+      <td
         className={`cc tradeable put ${FOCUS}`}
         role="button"
         tabIndex={0}
@@ -91,8 +91,8 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "buy" }); } }}
       >
         {fmtN(row.put.premium + sp)}
-      </div>
-      <div
+      </td>
+      <td
         className={`cc tradeable put ${FOCUS}`}
         role="button"
         tabIndex={0}
@@ -102,10 +102,10 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "write" }); } }}
       >
         {fmtN(Math.max(0, row.put.premium - sp))}
-      </div>
-      <div className="cc" role="gridcell" aria-label={`${label}, open interest ${oi}`}>{oi.toLocaleString()}</div>
-      <div className="cc" role="gridcell" aria-label={`${label}, volume ${vol}`}>{vol}</div>
-    </div>
+      </td>
+      <td className="cc" role="gridcell" aria-label={`${label}, open interest ${oi}`}>{oi.toLocaleString()}</td>
+      <td className="cc" role="gridcell" aria-label={`${label}, volume ${vol}`}>{vol}</td>
+    </tr>
   );
 },
 // Custom comparator: skip re-render when row identity and ATM flag are unchanged.
@@ -113,7 +113,7 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
 (prev, next) => prev.row === next.row && prev.isAtm === next.isAtm && prev.setTrade === next.setTrade);
 
 // ─── Table ─────────────────────────────────────────────────────────────────────
-function ChainTableImpl({ chain, chainLoading, setTrade }: Props) {
+function ChainTableImpl({ chain, chainLoading, setTrade, market }: Props) {
   const atmIdx = chain.findIndex((r) => !r.itmCall);
   return (
     <div style={{ flex: 1, overflowY: "auto" }}>
@@ -131,31 +131,37 @@ function ChainTableImpl({ chain, chainLoading, setTrade }: Props) {
           Loading chain…
         </div>
       ) : (
-        <div role="grid" aria-label="Option chain">
-          {/* Headers */}
-          <div className="chain-header" role="row">
-            {["Vol", "OI", "Bid", "Ask", "IV"].map((h) => (
-              <div key={"c" + h} className="ch call" role="columnheader">
-                {h}
-              </div>
+        <table className="chain-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+          <caption className="sr-only">
+            {market ? `Option chain for ${market}` : "Option chain"}
+          </caption>
+          <thead>
+            {/* Headers */}
+            <tr className="chain-header">
+              {["Vol", "OI", "Bid", "Ask", "IV"].map((h) => (
+                <th key={"c" + h} scope="col" className="ch call">
+                  {h}
+                </th>
+              ))}
+              <th scope="col" className="ch center">Strike</th>
+              {["IV", "Ask", "Bid", "OI", "Vol"].map((h) => (
+                <th key={"p" + h} scope="col" className="ch put">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {chain.map((row, i) => (
+              <ChainRowMemo
+                key={row.strike}
+                row={row}
+                isAtm={i === atmIdx}
+                setTrade={setTrade}
+              />
             ))}
-            <div className="ch center" role="columnheader">Strike</div>
-            {["IV", "Ask", "Bid", "OI", "Vol"].map((h) => (
-              <div key={"p" + h} className="ch put" role="columnheader">
-                {h}
-              </div>
-            ))}
-          </div>
-
-          {chain.map((row, i) => (
-            <ChainRowMemo
-              key={row.strike}
-              row={row}
-              isAtm={i === atmIdx}
-              setTrade={setTrade}
-            />
-          ))}
-        </div>
+          </tbody>
+        </table>
       )}
     </div>
   );
