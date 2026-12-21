@@ -29,7 +29,7 @@ const DEFAULT_INTERVAL_MS = 30_000;
  * immediate refresh when the tab becomes visible again.
  */
 export function useOptionChain<T = OptionChainData>(
-  fetcher: () => Promise<T>,
+  fetcher: (signal?: AbortSignal) => Promise<T>,
   { intervalMs = DEFAULT_INTERVAL_MS, enabled = true }: UseOptionChainOptions = {},
 ): UseOptionChainResult<T> {
   const [data, setData] = useState<T | null>(null);
@@ -41,6 +41,7 @@ export function useOptionChain<T = OptionChainData>(
 
   const mountedRef = useRef(true);
   const inFlightRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchData = useCallback(async () => {
     if (inFlightRef.current) {
@@ -50,18 +51,24 @@ export function useOptionChain<T = OptionChainData>(
     inFlightRef.current = true;
     setLoading(true);
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
-      const result = await fetcherRef.current();
+      const result = await fetcherRef.current(controller.signal);
       if (mountedRef.current) {
         setData(result);
         setError(null);
       }
     } catch (err) {
-      if (mountedRef.current) {
+      if (mountedRef.current && !controller.signal.aborted) {
         setError(err instanceof Error ? err : new Error(String(err)));
       }
     } finally {
       inFlightRef.current = false;
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       if (mountedRef.current) {
         setLoading(false);
       }
@@ -72,6 +79,8 @@ export function useOptionChain<T = OptionChainData>(
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
     };
   }, []);
 
@@ -101,6 +110,8 @@ export function useOptionChain<T = OptionChainData>(
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
     };
   }, [enabled, intervalMs, fetchData]);
 
