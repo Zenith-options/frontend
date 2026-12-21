@@ -39,6 +39,14 @@ trading app).
 | Action | Notify PR author + `#alerts-frontend` |
 | Priority | High |
 
+## DSN configuration
+
+Sentry is initialised from `sentry.server.config.ts`, `sentry.edge.config.ts`
+and `sentry.client.config.ts`.  If `SENTRY_DSN` is unset, the server and edge
+configs log a single startup warning naming the missing variable and then
+continue without throwing, so the app still boots.  A deployment that forgot
+the variable therefore shows up in the logs instead of failing silently.
+
 ## Release health tracking
 
 Releases are tagged with the git SHA via `NEXT_PUBLIC_SENTRY_RELEASE` in

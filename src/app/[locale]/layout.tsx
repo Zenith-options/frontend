@@ -103,6 +103,12 @@ export default async function LocaleLayout({ children, params }: { children: Rea
     <html lang={locale} className={`${fraunces.variable} ${plexSans.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <body>
         <script nonce={nonce ?? undefined} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-black focus:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+        >
+          Skip to main content
+        </a>
         <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
           <FlagsProvider initialFlags={initialFlags} initialRemoteConfig={remoteConfig}>
             <A11yRoot />
@@ -115,7 +121,11 @@ export default async function LocaleLayout({ children, params }: { children: Rea
                 <BackendDataProvider>
                   <NetworkMismatchBanner />
                   <SorobanEventBridge>
-                    <CommandLayer>{children}</CommandLayer>
+                    <CommandLayer>
+                      <main id="main-content" role="main" tabIndex={-1}>
+                        {children}
+                      </main>
+                    </CommandLayer>
                   </SorobanEventBridge>
                 </BackendDataProvider>
                 <PwaShell />

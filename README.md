@@ -45,6 +45,12 @@ Copy it to `.env.local` and fill in values before running `npm run dev` —
 `src/env.ts` validates variables at startup and will throw if required ones
 are missing.
 
+Confirm `NEXT_PUBLIC_API_URL` in `.env.local` points at the backend port
+(default `http://localhost:8081`, as set in
+[`.env.local.example`](.env.local.example)). The BFF proxy
+(`src/app/api/bff/[...path]/route.ts`) forwards to that URL, so a mismatch
+makes every API call return 502.
+
 **Required for local development** (all others default to safe values or are
 optional features):
 

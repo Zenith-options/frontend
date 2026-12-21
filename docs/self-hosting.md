@@ -78,6 +78,44 @@ Release images are built, scanned with Trivy for CVEs, and pushed to
 `.github/workflows/docker.yml` CI job.  The SARIF scan results are
 uploaded to GitHub's Security tab for every push.
 
+## Runtime configuration
+
+The frontend exposes a runtime-config endpoint at `GET /api/runtime-config`
+(implemented in
+[`src/app/api/runtime-config/route.ts`](../src/app/api/runtime-config/route.ts)).
+It returns the public configuration the browser needs at startup, so you can
+change values without rebuilding the image. See the route file for the exact
+response shape.
+
+The endpoint reads the following variables (names match
+`src/env-schema.cjs`):
+
+| Variable | Required | Behaviour when unset |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Yes (production) | Falls back to `http://localhost:8081` |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | Yes (production) | Falls back to `testnet` |
+| `NEXT_PUBLIC_STELLAR_TESTNET_CONTRACT_ID` | Yes (production, testnet) | Returned as an empty string |
+| `NEXT_PUBLIC_STELLAR_MAINNET_CONTRACT_ID` | Yes (production, mainnet) | Returned as an empty string |
+| `NEXT_PUBLIC_APP_VERSION` | No | Falls back to `0.1.0` |
+| `NEXT_PUBLIC_BUILD_SHA` | No | Falls back to `local` |
+| `NEXT_PUBLIC_VAULTS` | No | Falls back to `mock` |
+| `NEXT_PUBLIC_CONTRACT_GOVERNOR_TESTNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_GOVERNOR_MAINNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_MARKET_TESTNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_MARKET_MAINNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_VAULT_TESTNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_VAULT_MAINNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_ORACLE_TESTNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_ORACLE_MAINNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_TIMELOCK_TESTNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_TIMELOCK_MAINNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_DEPLOYER_TESTNET` | No | Returned as an empty string |
+| `NEXT_PUBLIC_CONTRACT_DEPLOYER_MAINNET` | No | Returned as an empty string |
+
+If none of these are set, the endpoint still responds successfully, but the
+app receives empty contract IDs and default values, so contract-backed
+features will not work until the required variables are provided.
+
 ### Optional: upstream runtime config
 
 By default `/api/runtime-config` returns the container's `NEXT_PUBLIC_*` environment. If `RUNTIME_CONFIG_UPSTREAM_URL` is set, the route fetches JSON from that URL and layers it over the environment. If the upstream answers with a non-JSON body (for example an HTML error page from a proxy), the route responds `502` with `{ "error": "upstream_invalid_response", "upstreamStatus": <status> }` and logs the upstream body server-side only.
