@@ -25,109 +25,106 @@ Features that are flag-gated or not yet deployed are called out explicitly in
 
 ## Entry points
 
-All entry points are Soroban contract functions. Argument and return types use
-the Soroban SDK `Val`/`Udt` conventions; amounts are `i128` in the asset's
-smallest unit unless stated otherwise.
+All entry points are Soroban contract functions defined in
+`contracts/vault/src/lib.rs`. Argument and return types use the Soroban SDK
+`Val`/`Udt` conventions; amounts are `i128` in the asset's smallest unit
+unless stated otherwise.
 
-### `vault`
-
-| Function | Arguments | Returns | Auth |
-| --- | --- | --- | --- |
-| `initialize` | `admin: Address`, `asset: Address`, `registry: Address` | `()` | `admin` |
-| `deposit` | `from: Address`, `amount: i128` | `shares: i128` | `from` |
-| `request_withdraw` | `from: Address`, `shares: i128` | `()` | `from` |
-| `claim_withdraw` | `from: Address` | `amount: i128` | `from` |
-| `open_epoch` | `operator: Address` | `epoch_id: u32` | `operator` |
-| `close_epoch` | `operator: Address`, `epoch_id: u32` | `()` | `operator` |
-| `set_paused` | `admin: Address`, `paused: bool` | `()` | `admin` |
-| `upgrade` | `admin: Address`, `new_wasm_hash: BytesN<32>` | `()` | `admin` |
-
-### `strategy` (plugin interface)
+### `vault` — state-changing
 
 | Function | Arguments | Returns | Auth |
 | --- | --- | --- | --- |
-| `total_assets` | — | `i128` | none (read-only) |
-| `deposit` | `amount: i128` | `()` | `vault` |
-| `withdraw` | `amount: i128` | `i128` | `vault` |
-| `harvest` | — | `i128` | `vault` |
+| `initialize` | `roles: Roles`, `info: VaultInfo`, `fees: FeeConfig` | `()` | `roles.admin` |
+| `pause` | `caller: Address` | `()` | pauser or admin |
+| `unpause` | `caller: Address` | `()` | admin only |
+| `admin_transfer` | `caller: Address`, `new_admin: Address` | `()` | current admin + new admin |
+| `upgrade` | `caller: Address`, `wasm_hash: BytesN<32>` | `()` | admin only |
+| `advance_epoch` | `caller: Address` | `epoch_id: u32` | operator (blocked while paused) |
 
-### `registry`
+### `vault` — read-only views
 
-| Function | Arguments | Returns | Auth |
-| --- | --- | --- | --- |
-| `set_strategy` | `admin: Address`, `strategy: Address` | `()` | `admin` |
-| `get_strategy` | — | `Address` | none (read-only) |
-| `set_param` | `admin: Address`, `key: Symbol`, `value: i128` | `()` | `admin` |
-| `get_param` | `key: Symbol` | `i128` | none (read-only) |
+| Function | Arguments | Returns |
+| --- | --- | --- |
+| `get_info` | — | `VaultInfo` |
+| `get_roles` | — | `Roles` |
+| `get_fees` | — | `FeeConfig` |
+| `get_epoch` | — | `u32` |
+| `get_nav` | — | `Nav` |
+| `is_paused` | — | `bool` |
+
+### Strategy plugin interface (`contracts/vault/core/src/lib.rs`)
+
+The `Strategy` trait is the shared interface every strategy module implements.
+It is not a deployed Soroban contract; it is a Rust trait used at compile time
+to compose strategy modules into the epoch engine.
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `id` | `() -> &'static str` | Stable registry identifier. |
+| `collateral` | `(inputs: &EpochInputs) -> Collateral` | Declares which asset the module posts as collateral. |
+| `preview` | `(inputs, params) -> Intent` | Returns next epoch's orders without side effects. |
+| `open` | `(inputs, params) -> Intent` | Opens fresh positions; defaults to `preview`. |
+| `roll` | `(inputs, params) -> Intent` | Rolls at an epoch boundary per `params.roll_policy`. |
+| `handle_assignment` | `(inputs, params, position) -> Intent` | Reacts to an in-the-money expiry. |
+| `wind_down` | `(inputs) -> Intent` | Closes all open positions. |
 
 ## Error codes
 
-Errors are returned as `Result::Err(ContractError)` with the following codes.
+Errors are returned as `Result::Err(VaultError)` and defined in
+`contracts/vault-common/src/lib.rs`.
 
 | Code | Name | Meaning |
 | --- | --- | --- |
-| 1 | `NotInitialized` | Contract has not been initialized. |
-| 2 | `AlreadyInitialized` | `initialize` called more than once. |
+| 1 | `AlreadyInitialized` | `initialize` called more than once. |
+| 2 | `NotInitialized` | Contract has not been initialized. |
 | 3 | `Unauthorized` | Caller failed the required authorization check. |
 | 4 | `Paused` | Operation blocked because the vault is paused. |
-| 5 | `InvalidAmount` | Amount is zero or negative where not allowed. |
-| 6 | `InsufficientShares` | Withdraw request exceeds caller's share balance. |
-| 7 | `EpochNotOpen` | Epoch operation requires an open epoch. |
-| 8 | `EpochAlreadyOpen` | `open_epoch` called while an epoch is open. |
-| 9 | `EpochMismatch` | `epoch_id` does not match the current epoch. |
-| 10 | `StrategyError` | Underlying strategy call failed. |
+| 5 | `NotPaused` | `unpause` called when the vault is not currently paused. |
+| 6 | `InvalidFee` | Fee configuration exceeds the `MAX_BPS` ceiling (10 000 bp). |
 
 ## Events
 
-Events are emitted with topics `(Symbol, ...)` and a data payload. Integrators
-should decode by topic; see the [integrator guide](./integrator-guide.md#event-decoding).
+Events are emitted with topics `(Symbol, actor_address)` and a data payload.
+Defined in `contracts/vault-common/src/lib.rs` as `VaultEvent`.
 
 | Event | Topics | Data |
 | --- | --- | --- |
-| `deposit` | `("deposit", from)` | `(shares: i128, amount: i128)` |
-| `withdraw_requested` | `("withdraw_requested", from)` | `(shares: i128)` |
-| `withdraw_claimed` | `("withdraw_claimed", from)` | `(amount: i128)` |
-| `epoch_opened` | `("epoch_opened",)` | `(epoch_id: u32)` |
-| `epoch_closed` | `("epoch_closed",)` | `(epoch_id: u32, total_assets: i128)` |
-| `paused` | `("paused",)` | `(paused: bool)` |
-| `upgraded` | `("upgraded",)` | `(new_wasm_hash: BytesN<32>)` |
+| `initialize` | `("initialize", admin)` | `VaultInfo` |
+| `pause` | `("pause", by)` | `()` |
+| `unpause` | `("unpause", by)` | `()` |
+| `admin_transfer` | `("admin_transfer", old_admin)` | `new_admin: Address` |
+| `upgrade` | `("upgrade", by)` | `wasm_hash: BytesN<32>` |
 
 ## Storage entries
 
-Storage keys are defined in the contract's `DataKey` enum. Persistent entries
-survive across ledger entries; instance entries are tied to the contract instance.
+Storage keys are defined in the `DataKey` enum in `contracts/vault-common/src/lib.rs`.
+All entries use instance storage.
 
-| Key | Durability | Type | Description |
-| --- | --- | --- | --- |
-| `Admin` | instance | `Address` | Vault admin. |
-| `Asset` | instance | `Address` | Underlying asset contract. |
-| `Registry` | instance | `Address` | Strategy registry contract. |
-| `Paused` | instance | `bool` | Emergency pause flag. |
-| `EpochId` | instance | `u32` | Current epoch id. |
-| `EpochOpen` | instance | `bool` | Whether an epoch is currently open. |
-| `TotalShares` | instance | `i128` | Total outstanding shares. |
-| `TotalAssets` | instance | `i128` | Total assets under management. |
-| `Shares(Address)` | persistent | `i128` | Per-holder share balance. |
-| `PendingWithdraw(Address)` | persistent | `i128` | Shares queued for withdrawal. |
+| Key | Type | Description |
+| --- | --- | --- |
+| `Initialized` | `bool` (presence flag) | Set on first `initialize`; checked by `is_initialized`. |
+| `Info` | `VaultInfo` | Vault id, underlying asset, and strategy type. Set once at init. |
+| `Roles` | `Roles` | Admin, operator, and pauser addresses. Updated by `admin_transfer`. |
+| `Fees` | `FeeConfig` | Management and performance fee rates in basis points. Set at init. |
+| `Epoch` | `u32` | Current epoch counter. Incremented by `advance_epoch`. |
+| `Nav` | `Nav` | Total assets and total shares. Updated on mints, burns, and settlements. |
+| `Paused` | `bool` | Emergency pause flag. Toggled by `pause` / `unpause`. |
 
 ## Authorization
 
-- **Admin-only:** `initialize`, `set_paused`, `upgrade`, and all `registry`
-  mutators. The admin `Address` must authorize the invocation.
-- **Operator:** `open_epoch` and `close_epoch` require the operator `Address` to
-  authorize. The operator is configured out-of-band by the admin.
-- **User:** `deposit`, `request_withdraw`, and `claim_withdraw` require the
-  calling `from` address to authorize.
-- **Strategy:** `deposit`, `withdraw`, and `harvest` on a strategy require the
-  vault contract address to authorize; strategies must reject any other caller.
+- **Admin-only:** `initialize` (admin from `roles`), `unpause`, `admin_transfer`, and `upgrade`. The admin `Address` must authorize.
+- **Operator:** `advance_epoch` requires the operator `Address` to authorize and is blocked while the vault is paused.
+- **Pauser or admin:** `pause` can be called by either the designated pauser or the admin.
+- **Dual-sign:** `admin_transfer` requires both the current admin and the incoming `new_admin` to authorize, so the role cannot be transferred to an uncontrolled address.
 
 ## Upgrade mechanism
 
-The vault is upgradeable via `upgrade(admin, new_wasm_hash)`. The admin must
-authorize the call. On success the contract emits an `upgraded` event and the
-new WASM takes effect for subsequent invocations. Storage layout is preserved
-across upgrades; any migration must be performed by the new WASM on first call.
-See the [operator guide](./operator-guide.md#upgrades) for the runbook.
+The vault is upgradeable via `upgrade(caller, wasm_hash)`. The caller must be
+the admin and must authorize the call. On success the contract emits an
+`upgrade` event carrying the new WASM hash, and the new WASM takes effect for
+subsequent invocations. Storage layout is preserved across upgrades; any
+migration must be performed by the new WASM on first call. See the
+[operator guide](./operator-guide.md#upgrades) for the runbook.
 
 ## Not yet shipped
 
