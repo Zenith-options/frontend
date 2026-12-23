@@ -73,7 +73,7 @@ groups:
         expr: sum(rate(vault_api_request_total{status=~"5.."}[5m])) / sum(rate(vault_api_request_total[5m])) > 0.01
         for: 5m
         labels: { severity: warning, runbook: "#rb-api-availability" }
-      - alert: VaultApiDown
+      - alert: VaultApiErrorRateCritical
         expr: sum(rate(vault_api_request_total{status=~"5.."}[5m])) / sum(rate(vault_api_request_total[5m])) > 0.05
         for: 10m
         labels: { severity: critical, runbook: "#rb-api-availability" }
@@ -168,7 +168,7 @@ groups:
 
 ### <a id="rb-api-availability"></a>RB-3: Vault API Availability
 
-- **Symptom:** `VaultApiErrorRateHigh` / `VaultApiDown`; 5xx rate above threshold.
+- **Symptom:** `VaultApiErrorRateHigh` / `VaultApiErrorRateCritical`; 5xx rate above threshold.
 - **Likely causes:** upstream dependency down, bad deploy, DB saturation.
 - **Verification:** `GET /api/health` (liveness/readiness); check recent deploys
   and dependency status.
@@ -242,7 +242,7 @@ non-production environment and recording the result:
 | --- | --- | --- |
 | Epoch close | Pause the close keeper | `VaultEpochCloseDelayed` then `Stalled` |
 | Redemption queue | Stop the processor | `VaultRedemptionQueueSlow` then `Stalled` |
-| API availability | Force 5xx on `/api/vault/*` | `VaultApiErrorRateHigh` then `VaultApiDown` |
+| API availability | Force 5xx on `/api/vault/*` | `VaultApiErrorRateHigh` then `VaultApiErrorRateCritical` |
 | API latency | Inject 1s delay | `VaultApiLatencyHigh` then `Critical` |
 | Indexer lag | Stop the indexer | `VaultIndexerLagHigh` then `Critical` |
 | NAV drift | Feed a stale NAV | `VaultNavDriftHigh` then `Critical` |

@@ -33,70 +33,61 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
   const vol = Math.round(seededRandom(row.strike * 1000) * 200 + 20);
   const oi = Math.round(seededRandom(row.strike * 1000 + 7) * 5000 + 100);
   return (
-    <div
-      key={row.strike}
+    <tr
       className={`chain-row${row.itmCall ? " itm-call" : ""}${row.itmPut ? " itm-put" : ""}`}
       style={{ background: isAtm ? "var(--atm-dim)" : undefined }}
     >
-      <div className="cc">{vol}</div>
-      <div className="cc">{oi.toLocaleString()}</div>
-      <div
+      <td className="cc">{vol}</td>
+      <td className="cc">{oi.toLocaleString()}</td>
+      <td
         className={`cc tradeable call ${FOCUS}`}
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
         onClick={() => setTrade({ row, side: "call", mode: "write" })}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "write" }); } }}
+        onKeyDown={onKey(() => setTrade({ row, side: "call", mode: "write" }))}
       >
         {fmtN(Math.max(0, row.call.premium - sp))}
-      </div>
-      <div
+      </td>
+      <td
         className={`cc tradeable call ${FOCUS}`}
         role="button"
         tabIndex={0}
         title="Click to buy"
         onClick={() => setTrade({ row, side: "call", mode: "buy" })}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "buy" }); } }}
+        onKeyDown={onKey(() => setTrade({ row, side: "call", mode: "buy" }))}
       >
         {fmtN(row.call.premium + sp)}
-      </div>
-      <div className="cc brand">{(row.call.iv * 100).toFixed(1)}</div>
+      </td>
+      <td className="cc brand">{(row.call.iv * 100).toFixed(1)}</td>
       <th scope="row" className={`strike-cell${isAtm ? " atm" : ""}`}>
         {fmtK(row.strike)}
         {isAtm && <div style={{ fontSize: 7, marginTop: 1, opacity: 0.6 }}>ATM</div>}
       </th>
-      <div className="cc brand">{(row.put.iv * 100).toFixed(1)}</div>
-      <div
+      <td className="cc brand">{(row.put.iv * 100).toFixed(1)}</td>
+      <td
         className={`cc tradeable put ${FOCUS}`}
         role="button"
         tabIndex={0}
         title="Click to buy"
         onClick={() => setTrade({ row, side: "put", mode: "buy" })}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "buy" }); } }}
+        onKeyDown={onKey(() => setTrade({ row, side: "put", mode: "buy" }))}
       >
         {fmtN(row.put.premium + sp)}
-      </div>
-      <div
+      </td>
+      <td
         className={`cc tradeable put ${FOCUS}`}
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
         onClick={() => setTrade({ row, side: "put", mode: "write" })}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "write" }); } }}
+        onKeyDown={onKey(() => setTrade({ row, side: "put", mode: "write" }))}
       >
         {fmtN(Math.max(0, row.put.premium - sp))}
-      </div>
-      <div className="cc">{oi.toLocaleString()}</div>
-      <div className="cc">{vol}</div>
-    </div>
+      </td>
+      <td className="cc">{oi.toLocaleString()}</td>
+      <td className="cc">{vol}</td>
+    </tr>
   );
 },
 // Custom comparator: skip re-render when row identity and ATM flag are unchanged.
