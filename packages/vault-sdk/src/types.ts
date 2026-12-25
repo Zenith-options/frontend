@@ -23,83 +23,83 @@ export type EpochOutcome = KnownOrUnknown<"expired_worthless" | "exercised" | "a
  * marked optional even where the backend may omit it on the wire.
  */
 export interface VaultSummary {
-  id: string;
-  name: string;
-  underlying: string;
-  strategy: VaultStrategy;
+  readonly id: string;
+  readonly name: string;
+  readonly underlying: string;
+  readonly strategy: VaultStrategy;
   /** Trailing 12-month APY estimate (0–1, e.g. 0.18 = 18%). */
-  apy: number;
-  apyMethodology: string;
+  readonly apy: number;
+  readonly apyMethodology: string;
   /** Total value locked in USD. */
-  tvl: number;
+  readonly tvl: number;
   /** Maximum TVL before the vault is full. */
-  capacity: number;
-  currentStrike: number;
+  readonly capacity: number;
+  readonly currentStrike: number;
   /** ISO date. */
-  currentExpiry: string;
-  riskRating: RiskRating;
-  description: string;
+  readonly currentExpiry: string;
+  readonly riskRating: RiskRating;
+  readonly description: string;
 }
 
 /** One historical epoch record. All fields are required by the validator. */
 export interface EpochRecord {
-  epochNumber: number;
+  readonly epochNumber: number;
   /** ISO timestamp. */
-  depositStart: string;
+  readonly depositStart: string;
   /** ISO timestamp. */
-  activeStart: string;
+  readonly activeStart: string;
   /** ISO timestamp. */
-  settlementDate: string;
-  strike: number;
-  expiryDays: number;
+  readonly settlementDate: string;
+  readonly strike: number;
+  readonly expiryDays: number;
   /** Per share, in USD. */
-  premiumCollected: number;
-  outcome: EpochOutcome;
+  readonly premiumCollected: number;
+  readonly outcome: EpochOutcome;
   /** Epoch return; positive means profit for depositors. */
-  pnlPct: number;
+  readonly pnlPct: number;
 }
 
 /** The caller's position in a vault. All fields are required by the validator. */
 export interface UserVaultPosition {
-  shares: number;
+  readonly shares: number;
   /** Current USD value per share. */
-  shareValue: number;
-  totalValue: number;
-  accruedPremium: number;
+  readonly shareValue: number;
+  readonly totalValue: number;
+  readonly accruedPremium: number;
   /** Shares queued for withdrawal at epoch end. */
-  pendingWithdrawal: number;
+  readonly pendingWithdrawal: number;
 }
 
 export interface FeeStructure {
-  managementPct: number;
-  performancePct: number;
+  readonly managementPct: number;
+  readonly performancePct: number;
 }
 
 /** Full detail for a single vault. All fields are required by the validator. */
 export interface VaultDetail extends VaultSummary {
-  currentEpoch: number;
-  currentPhase: EpochPhase;
+  readonly currentEpoch: number;
+  readonly currentPhase: EpochPhase;
   /** ISO timestamp when the current phase ends. */
-  phaseEndsAt: string;
+  readonly phaseEndsAt: string;
   /** Current NAV per share in USD. */
-  sharePrice: number;
-  totalShares: number;
-  feeStructure: FeeStructure;
-  payoffExplanation: string;
-  historicalEpochs: EpochRecord[];
-  userPosition: UserVaultPosition | null;
+  readonly sharePrice: number;
+  readonly totalShares: number;
+  readonly feeStructure: FeeStructure;
+  readonly payoffExplanation: string;
+  readonly historicalEpochs: readonly EpochRecord[];
+  readonly userPosition: UserVaultPosition | null;
 }
 
 /** Response to `POST /api/v1/vaults/{id}/deposit`. */
 export interface DepositResult {
-  tx_id: string;
+  readonly tx_id: string;
 }
 
 /** Response to `POST /api/v1/vaults/{id}/withdraw`. */
 export interface WithdrawResult {
-  tx_id: string;
+  readonly tx_id: string;
   /** True when the shares are queued for the next epoch end. */
-  queued: boolean;
+  readonly queued: boolean;
 }
 
 /** Options accepted by the vault SDK client constructor. */
