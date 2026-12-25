@@ -65,6 +65,13 @@ report-uri /api/csp-report;  report-to csp-endpoint;  upgrade-insecure-requests 
 3. Once reports are clean across Freighter, the wallet kit, fonts, and the
    PWA, set `CSP_MODE=enforce`.
 
+### Report endpoint rate limit
+
+`/api/csp-report` is limited to **60 reports per minute per client IP** using
+an in-memory fixed window. Requests above the limit receive HTTP `429` and are
+not forwarded to monitoring, so a misconfigured page or noisy client cannot
+flood the logs or Sentry quota.
+
 ## Rendering impact (ISR and static pages)
 
 A nonce has to be unique per response, so it can't live in prerendered HTML.

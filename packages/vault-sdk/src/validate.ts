@@ -127,7 +127,10 @@ const MAX_FRACTIONAL_DIGITS = 7;
  */
 export function assertAmountPrecision(value: number, name = "amount"): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new VaultSdkError("validation", `${name} must be a finite number, received ${String(value)}`);
+    throw new VaultSdkError("validation", `${name} must be a finite number`);
+  }
+  if (value <= 0) {
+    throw new VaultSdkError("validation", `${name} must be greater than zero`);
   }
   if (value <= 0) {
     throw new VaultSdkError("validation", `${name} must be greater than zero, received ${value}`);
@@ -136,7 +139,7 @@ export function assertAmountPrecision(value: number, name = "amount"): number {
   if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
     throw new VaultSdkError(
       "validation",
-      `${name} must have at most ${MAX_FRACTIONAL_DIGITS} decimal places, received ${value}`,
+      `${name} must have at most ${MAX_FRACTIONAL_DIGITS} decimal places`,
     );
   }
   return value;

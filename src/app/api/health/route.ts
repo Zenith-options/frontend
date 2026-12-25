@@ -6,20 +6,43 @@ const BACKEND_HEALTH_URL =
 
 const TIMEOUT_MS = 2_000;
 
+type DependencyStatus = "ok" | "error" | "unreachable";
+
+interface DependencyReport {
+  status: DependencyStatus;
+  detail?: string;
+}
+
+/**
+ * Checks that required configuration values are present without exposing
+ * their values (or any secrets) in the response.
+ */
+function checkConfig(): DependencyReport {
+  const missing: string[] = [];
+  if (!env.NEXT_PUBLIC_API_URL) missing.push("NEXT_PUBLIC_API_URL");
+  if (missing.length > 0) {
+    return { status: "error", detail: `Missing config: ${missing.join(", ")}` };
+  }
+  return { status: "ok" };
+}
+
 /**
  * GET /api/health
  *
  * Checks the backend health endpoint and reflects the result to the caller.
  * Returns 200 when the backend is reachable and healthy, 503 otherwise.
- * The response body always includes `backend_status` and, on failure,
- * `error`. Load balancers and Docker HEALTHCHECK use the HTTP status code.
+ * The response body always includes `status`, `backend_status`,
+ * `dependencies` (per-dependency status) and, on failure, `error`.
+ * Load balancers and Docker HEALTHCHECK use the HTTP status code.
  *
  * Contract: docs/on-call.md — the `/api/health` response is consumed by
  * on-call runbooks; keep the shape stable.
  */
 export async function GET() {
-  let backendStatus: string | null = null;
+  let backendStatus: DependencyStatus = "ok";
   let errorMessage: string | null = null;
+
+  const configReport = checkConfig();
 
   try {
     const controller = new AbortController();
@@ -39,7 +62,19 @@ export async function GET() {
 
     if (response.ok) {
       backendStatus = "ok";
-      return NextResponse.json({ status: "ok", backend_status: backendStatus }, { status: 200 });
+      const healthy = configReport.status === "ok";
+      return NextResponse.json(
+        {
+          status: healthy ? "ok" : "error",
+          backend_status: backendStatus,
+          dependencies: {
+            backend: { status: backendStatus },
+            config: configReport,
+          },
+          ...(healthy ? {} : { error: configReport.detail ?? "Configuration error" }),
+        },
+        { status: healthy ? 200 : 503 },
+      );
     }
 
     backendStatus = "error";
@@ -56,7 +91,15 @@ export async function GET() {
   }
 
   return NextResponse.json(
-    { status: "error", backend_status: backendStatus, error: errorMessage },
+    {
+      status: "error",
+      backend_status: backendStatus,
+      dependencies: {
+        backend: { status: backendStatus, detail: errorMessage ?? undefined },
+        config: configReport,
+      },
+      error: errorMessage,
+    },
     { status: 503 },
   );
 }

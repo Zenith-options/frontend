@@ -15,6 +15,37 @@ const MAX_BYTES = 64 * 1024;
 // batch many violations; anything beyond this is silently dropped so one
 // request cannot flood logs/monitoring. Single-object payloads are unaffected.
 const MAX_REPORTS_PER_REQUEST = 20;
+// Per-IP fixed-window rate limit (#613). A misconfigured page or hostile
+// client must not be able to flood logs and Sentry quota.
+const RATE_LIMIT_MAX = 60;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const rateLimitBuckets = new Map<string, { count: number; windowStart: number }>();
+
+function clientIp(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function isRateLimited(ip: string, now: number): boolean {
+  // Opportunistically prune stale buckets so the map cannot grow unbounded.
+  if (rateLimitBuckets.size > 1000) {
+    for (const [key, bucket] of rateLimitBuckets) {
+      if (now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) rateLimitBuckets.delete(key);
+    }
+  }
+  const bucket = rateLimitBuckets.get(ip);
+  if (!bucket || now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) {
+    rateLimitBuckets.set(ip, { count: 1, windowStart: now });
+    return false;
+  }
+  bucket.count += 1;
+  return bucket.count > RATE_LIMIT_MAX;
+}
+
 // Browser extensions inject scripts into every page. Their violations are
 // noise, not attacks on us.
 const EXTENSION_SCHEMES = /^(chrome|moz|safari|safari-web)-extension:/;
@@ -30,6 +61,10 @@ function redact(uri: string): string {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  if (isRateLimited(clientIp(req), Date.now())) {
+    return new Response(null, { status: 429 });
+  }
+
   const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (!ACCEPTED_TYPES.has(type)) return new Response("Unsupported Media Type", { status: 415 });
 
