@@ -40,6 +40,51 @@ type LayoutParams = { params: Promise<{ locale: string }> };
 
 const localePath = (locale: string) => (locale === routing.defaultLocale ? "/" : `/${locale}`);
 
+// Deep-merge the active locale catalogue over the English one so any key
+// missing from the active locale falls back to English instead of rendering
+// the raw key. Merged once per locale and cached, not per render.
+const mergedMessagesCache = new Map<string, Record<string, unknown>>();
+
+function mergeMessages(
+  base: Record<string, unknown>,
+  override: Record<string, unknown>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    const baseValue = result[key];
+    if (
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      baseValue &&
+      typeof baseValue === "object" &&
+      !Array.isArray(baseValue)
+    ) {
+      result[key] = mergeMessages(
+        baseValue as Record<string, unknown>,
+        value as Record<string, unknown>,
+      );
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+async function getMergedMessages(locale: string): Promise<Record<string, unknown>> {
+  const cached = mergedMessagesCache.get(locale);
+  if (cached) return cached;
+
+  const active = (await getMessages()) as Record<string, unknown>;
+  let merged = active;
+  if (locale !== routing.defaultLocale) {
+    const english = (await getMessages({ locale: routing.defaultLocale })) as Record<string, unknown>;
+    merged = mergeMessages(english, active);
+  }
+  mergedMessagesCache.set(locale, merged);
+  return merged;
+}
+
 export async function generateMetadata({ params }: LayoutParams): Promise<Metadata> {
   const { locale } = await params;
   // generateMetadata runs before the layout body, so it must reject unknown locales too.
@@ -80,7 +125,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   setRequestLocale(locale);
   // All namespaces go to the client provider for now. Per-route splitting
   // (pick() per layout) is noted as a follow-up in docs/i18n.md.
-  const messages = await getMessages();
+  const messages = await getMergedMessages(locale);
 
   // Per-request CSP nonce from src/middleware.ts (#117). Next applies it to
   // its own scripts automatically. Pass `nonce` to any <Script> added here.

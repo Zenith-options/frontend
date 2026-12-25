@@ -1,44 +1,47 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VaultClient } from './client';
-import { VaultSdkError } from './errors';
+import { VaultTimeoutError } from './errors';
 
 describe('VaultClient request timeout', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.useRealTimers();
+  beforeEach(() => {
+    vi.useFakeTimers();
   });
 
-  it('rejects with a transport VaultSdkError when the request times out', async () => {
-    const neverResolvingFetch = vi.fn(
-      (_input: RequestInfo | URL, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          const signal = init?.signal;
-          if (signal) {
-            signal.addEventListener('abort', () => {
-              reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
-            });
-          }
-        }),
-    );
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
-    vi.stubGlobal('fetch', neverResolvingFetch);
-
-    const client = new VaultClient({
-      baseUrl: 'https://vault.example.com',
-      timeoutMs: 25,
+  it('rejects a stalled request with VaultTimeoutError after the configured interval', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      });
     });
 
-    const promise = client.request('/health');
+    const client = new VaultClient({ baseUrl: 'https://vault.test', timeoutMs: 1000 });
+    const promise = client.get('/slow');
+    const assertion = expect(promise).rejects.toBeInstanceOf(VaultTimeoutError);
 
-    await expect(promise).rejects.toBeInstanceOf(VaultSdkError);
+    await vi.advanceTimersByTimeAsync(1000);
 
-    try {
-      await promise;
-    } catch (error) {
-      expect(error).toBeInstanceOf(VaultSdkError);
-      expect((error as VaultSdkError).kind).toBe('transport');
-    }
+    await assertion;
+    await expect(promise).rejects.toMatchObject({ path: '/slow', timeoutMs: 1000 });
+  });
 
-    expect(neverResolvingFetch).toHaveBeenCalledTimes(1);
+  it('does not affect a fast request', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const client = new VaultClient({ baseUrl: 'https://vault.test', timeoutMs: 1000 });
+    const result = await client.get<{ ok: boolean }>('/fast');
+
+    expect(result).toEqual({ ok: true });
   });
 });

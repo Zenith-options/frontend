@@ -236,7 +236,7 @@ export function createVaultClient(options: VaultClientOptions): VaultClient {
   function checked(res: VaultTransportResponse): unknown {
     if (res.contentType !== undefined && !isJsonContentType(res.contentType)) {
       throw new VaultSdkError(
-        "http",
+"http",
         `Vault API returned a non-JSON response (HTTP ${res.status}, content-type ${res.contentType})`,
         { status: res.status },
       );

@@ -39,6 +39,20 @@ trading app).
 | Action | Notify PR author + `#alerts-frontend` |
 | Priority | High |
 
+### 5. Sentry tunnel upstream failures
+
+| Setting | Value |
+|---|---|
+| Condition | Warning log `sentry-tunnel upstream failure` with `status` and `envelopeSize` fields, or counter `sentry_tunnel_upstream_failures_total` increasing |
+| Action | Notify `#alerts-frontend` |
+| Priority | Medium |
+
+The tunnel route (`src/app/api/sentry-tunnel/route.ts`) logs a warning and
+increments the failure counter whenever the Sentry ingest endpoint returns a
+non-2xx response or the fetch throws.  The envelope body is never logged
+because it contains user data.  A broken tunnel therefore shows up in the
+logs and metrics instead of looking identical to a quiet one.
+
 ## DSN configuration
 
 Sentry is initialised from `sentry.server.config.ts`, `sentry.edge.config.ts`

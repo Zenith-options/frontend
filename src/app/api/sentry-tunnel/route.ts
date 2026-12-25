@@ -41,6 +41,24 @@ function ingestUrl(dsn: URL): string {
   return `https://${dsn.hostname}/api/${projectId}/envelope/`;
 }
 
+/**
+ * In-process counter of upstream ingest failures, exposed via the
+ * `sentry_tunnel_upstream_failures_total` log line so it can be scraped or
+ * read from logs (see docs/sentry-alerts.md).
+ */
+let upstreamFailureCount = 0;
+
+function recordUpstreamFailure(
+  correlationId: string,
+  status: number | "unreachable",
+  envelopeBytes: number
+): void {
+  upstreamFailureCount += 1;
+  console.warn(
+    `[sentry-tunnel] upstream failure status=${status} envelopeBytes=${envelopeBytes} correlationId=${correlationId} sentry_tunnel_upstream_failures_total=${upstreamFailureCount}`
+  );
+}
+
 export async function POST(req: Request): Promise<Response> {
   const correlationId = crypto.randomUUID();
 
@@ -68,6 +86,8 @@ export async function POST(req: Request): Promise<Response> {
     return new Response("Invalid or disallowed DSN in envelope header", { status: 400 });
   }
 
+  const envelopeBytes = Buffer.byteLength(body, "utf8");
+
   let upstream: Response;
   try {
     upstream = await fetch(ingestUrl(dsn), {
@@ -79,14 +99,12 @@ export async function POST(req: Request): Promise<Response> {
   } catch (err) {
     // Network-level failure (DNS, TCP, timeout). Do not log `err` — it may
     // contain URL fragments with the DSN key. Log only the correlation id.
-    console.error(`[sentry-tunnel] upstream unreachable correlationId=${correlationId}`);
+    recordUpstreamFailure(correlationId, "unreachable", envelopeBytes);
     return new Response("Sentry ingest unreachable", { status: 502 });
   }
 
   if (!upstream.ok) {
-    console.error(
-      `[sentry-tunnel] upstream returned ${upstream.status} correlationId=${correlationId}`
-    );
+    recordUpstreamFailure(correlationId, upstream.status, envelopeBytes);
     return new Response("Sentry ingest error", { status: 502 });
   }
 

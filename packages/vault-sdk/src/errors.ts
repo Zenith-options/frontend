@@ -6,12 +6,13 @@
  * - `queue_conflict` the request conflicts with the epoch queue state (HTTP 409)
  * - `http`           any other non-2xx response
  * - `transport`      the request never produced an HTTP response (network failure, abort)
+ * - `timeout`        the request exceeded the configured timeout and was aborted
  *
  * HTTP error messages append the backend's `message` (or the status text when the
  * body has none). They never include the request body or auth headers.
  */
 
-export type VaultErrorKind = "validation" | "capacity" | "queue_conflict" | "http" | "transport";
+export type VaultErrorKind = "validation" | "capacity" | "queue_conflict" | "http" | "transport" | "timeout";
 
 export interface VaultErrorOptions {
   status?: number;
@@ -20,6 +21,10 @@ export interface VaultErrorOptions {
   /** Parsed `Retry-After` header in seconds, when present and parseable. */
   retryAfter?: number;
   cause?: unknown;
+  /** Elapsed time in milliseconds before the request was aborted (timeout errors only). */
+  elapsedMs?: number;
+  /** Request path that timed out (timeout errors only). */
+  path?: string;
 }
 
 const VAULT_SDK_ERROR_BRAND = "vault-sdk-error";
@@ -30,6 +35,8 @@ export class VaultSdkError extends Error {
   readonly code?: string;
   readonly retryAfter?: number;
   readonly cause?: unknown;
+  readonly elapsedMs?: number;
+  readonly path?: string;
   /** Stable discriminant used by {@link isVaultSdkError} across module boundaries. */
   readonly isVaultSdkError: true = true;
   readonly errorBrand: typeof VAULT_SDK_ERROR_BRAND = VAULT_SDK_ERROR_BRAND;
@@ -42,6 +49,8 @@ export class VaultSdkError extends Error {
     this.code = options.code;
     this.retryAfter = options.retryAfter;
     this.cause = options.cause;
+    this.elapsedMs = options.elapsedMs;
+    this.path = options.path;
   }
 }
 
@@ -83,4 +92,16 @@ export function httpError(status: number, code?: string, detail?: string, retryA
   if (status === 400 || status === 422) return new VaultSdkError("validation", `Vault API rejected the request (HTTP ${status})${suffix}`, options);
   if (status === 429) return new VaultSdkError("http", `Vault API rate limit exceeded (HTTP ${status})${suffix}`, options);
   return new VaultSdkError("http", `Vault API request failed (HTTP ${status})${suffix}`, options);
+}
+
+/**
+ * Builds a distinct timeout error carrying the elapsed time and request path so
+ * callers can tell a stalled request apart from a transport failure.
+ */
+export function timeoutError(path: string, elapsedMs: number, cause?: unknown): VaultSdkError {
+  return new VaultSdkError(
+    "timeout",
+    `Vault API request to ${path} timed out after ${elapsedMs}ms`,
+    { elapsedMs, path, cause },
+  );
 }

@@ -49,6 +49,8 @@ function isRateLimited(ip: string, now: number): boolean {
 // Browser extensions inject scripts into every page. Their violations are
 // noise, not attacks on us.
 const EXTENSION_SCHEMES = /^(chrome|moz|safari|safari-web)-extension:/;
+// Structured log fields are capped so a hostile report cannot bloat logs (#646).
+const MAX_FIELD_LENGTH = 512;
 
 /** Strips query strings and fragments (may carry user data) before logging. */
 function redact(uri: string): string {
@@ -58,6 +60,12 @@ function redact(uri: string): string {
   } catch {
     return uri; // "inline", "eval", "self", ...
   }
+}
+
+/** Truncates a structured log field to MAX_FIELD_LENGTH characters (#646). */
+function truncate(value: string | undefined): string {
+  if (!value) return "";
+  return value.length > MAX_FIELD_LENGTH ? value.slice(0, MAX_FIELD_LENGTH) : value;
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -95,7 +103,12 @@ export async function POST(req: Request): Promise<Response> {
   for (const v of violations) {
     if (EXTENSION_SCHEMES.test(v.blockedUri) || EXTENSION_SCHEMES.test(v.sourceFile ?? "")) continue;
     const summary = `csp-violation ${v.disposition || "?"} ${v.directive} blocked=${redact(v.blockedUri)} doc=${redact(v.documentUri)}`;
-    console.warn(`[csp] ${summary}${v.sourceFile ? ` src=${redact(v.sourceFile)}:${v.line ?? "?"}` : ""}`);
+    console.warn(`[csp] ${summary}${v.sourceFile ? ` src=${redact(v.sourceFile)}:${v.line ?? "?"}` : ""}`, {
+      "document-uri": truncate(v.documentUri),
+      "violated-directive": truncate(v.directive),
+      "blocked-uri": truncate(v.blockedUri),
+      "effective-directive": truncate(v.effectiveDirective ?? v.directive),
+    });
     void captureMessage(summary, v.disposition === "enforce" ? "error" : "warning");
   }
   return new Response(null, { status: 204 });
