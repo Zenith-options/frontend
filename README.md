@@ -807,3 +807,6 @@ numeric strings are coerced. `npm run api:check` validates the fixtures in
 
 <!-- handsoff-issue-280 -->
 - #280: Implement a Shared NAV/Share-Price Math Library With Differential Conformance Tests
+
+<!-- handsoff-issue-660 -->
+- #660: Vault detail page loads the full vault list to render one sidebar entry

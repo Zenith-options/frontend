@@ -52,7 +52,7 @@ alerts/live spot to actually load.
 |---|---|
 | `npm run dev` | Next.js dev server with hot reload |
 | `npm run lint` | ESLint via `next lint` — advisory only; warnings are allowed and it can exit zero while CI fails |
-| `npm run lint:ci` | **The CI gate** — `next lint --max-warnings 0`; any warning fails the build |
+| `npm run lint:ci` | **The CI gate** — `next lint --max-warnings 0`; any warning fails the build (matches CI) |
 | `npm run typecheck` | `tsc --noEmit` — no emit, just types |
 | `npm test` | Vitest — runs all unit suites once (same as `vitest run`) |
 | `npm run test:watch` | Vitest in watch mode — re-runs affected suites on file save |
@@ -68,8 +68,8 @@ alerts/live spot to actually load.
 ### `npm run lint` and CI strictness
 
 `npm run lint` runs `next lint` and allows warnings — it exits zero even with
-warnings. CI runs the same ESLint configuration with `--max-warnings 0`, so
-warnings are treated as errors there and exit non-zero.
+warnings. `npm run lint:ci` runs the same ESLint configuration with
+`--max-warnings 0`, so warnings are treated as errors and exit non-zero.
 
 **CI is the strict gate.** The `lint` job in `ci.yml` runs lint with
 `--max-warnings 0`, so a PR that introduces any ESLint warning will fail CI
@@ -78,7 +78,7 @@ even if it passes locally with `npm run lint`.
 Before opening a PR, reproduce the CI check exactly:
 
 ```bash
-npx next lint --max-warnings 0
+npm run lint:ci
 ```
 
 If that exits non-zero, fix or suppress (with an inline `eslint-disable`
@@ -109,6 +109,12 @@ those paths, so the two runners never claim the same file. If you add a test
 under `__tests__/` or with a `.spec.` suffix, it belongs to Jest and is run by
 `npm run test:jest` — not by `npm test`. Prefer Vitest unless you are
 deliberately extending the Jest suite.
+
+
+- [ ] `npm run lint:ci` passes (no ESLint errors or warnings)
+- [ ] `npm run typecheck` passes
+- [ ] `npm test` passes
+- [ ] `npm run build` succeeds
 
 ---
 
@@ -416,6 +422,4 @@ process. Researchers are the entry point for that program:
 You will receive an acknowledgement within the SLA defined in the triage
 runbook. Please respect the embargo window before any public disclosure.
 
-If you are unsure whether something is in scope, submit it anyway — triage
-will make the scope call, and good-faith reports are covered by the
-safe-harbour statement in the program page.
+/* … truncated 4895 chars — edit only what you need near the top … */
