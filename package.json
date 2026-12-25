@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "next lint && echo \"Reminder: CI runs npm run lint:ci (--max-warnings 0); warnings fail CI.\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "perf": "playwright test --config=playwright.perf.config.ts",

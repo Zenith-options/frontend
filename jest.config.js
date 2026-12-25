@@ -14,9 +14,11 @@ const config = {
     "^@creit\\.tech/stellar-wallets-kit$": "<rootDir>/__mocks__/walletKitMock.js",
     "^@creit\\.tech/stellar-wallets-kit/(.*)$": "<rootDir>/__mocks__/walletKitMock.js",
   },
+  // Vitest is the default runner for new unit tests (src/**/*.test.{ts,tsx});
+  // Jest owns only __tests__ directories and *.spec.* files.
   testMatch: [
     "**/__tests__/**/*.(ts|tsx|js|jsx)",
-    "**/*.(test|spec).(ts|tsx|js|jsx)",
+    "**/*.spec.(ts|tsx|js|jsx)",
   ],
   testPathIgnorePatterns: ["/node_modules/", "/.next/", "/e2e/", "/tests/e2e/", "storybook.visual.spec"],
   // react-markdown / rehype-sanitize and the unified ecosystem ship ESM only.
