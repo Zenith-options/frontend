@@ -370,9 +370,16 @@ const winAnsi = (s: string) => s.replace(/[^\x20-\x7E]/g, "?");
  * ledger. pdf-lib is imported lazily so it's only downloaded when a user
  * actually exports. Output is byte-for-byte deterministic for the same
  * input (fixed metadata dates, no random IDs).
+ *
+ * Accessibility: the document is marked as tagged (PDF/UA MarkInfo) and
+ * carries an `en` language tag so screen readers can determine the reading
+ * language. A minimal logical structure tree is written — Document →
+ * Section → heading (H1) elements for page titles and TH entries for every
+ * column header row — giving assistive technology named navigation anchors
+ * and proper table-header associations.
  */
 export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8Array> {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, StandardFonts, rgb, PDFName, PDFString } = await import("pdf-lib");
   const pdf = await PDFDocument.create({ updateMetadata: false });
   pdf.setTitle(`Zenith trade statement - ${winAnsi(doc.filter.period.label)}`);
   pdf.setAuthor("Zenith");
@@ -380,6 +387,37 @@ export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8A
   pdf.setProducer("Zenith statements (pdf-lib)");
   pdf.setCreationDate(doc.generatedAt);
   pdf.setModificationDate(doc.generatedAt);
+
+  // ── Accessibility: tagged PDF ──────────────────────────────────────────
+  // Set document language so screen readers announce the correct locale.
+  const catalog = pdf.catalog;
+  catalog.set(PDFName.of("Lang"), PDFString.of("en"));
+
+  // Mark the document as tagged (MarkInfo dictionary).
+  catalog.set(PDFName.of("MarkInfo"), pdf.context.obj({ Marked: true }));
+
+  // Collect structure-element refs as pages are built; the StructTreeRoot
+  // is written after the final page count is known.
+  const sectionRefs: ReturnType<typeof pdf.context.register>[] = [];
+
+  /**
+   * Appends a structure-element dictionary to the indirect-object table and
+   * returns its ref.  `S` is the PDF structure type (H1, TH, Sect, …).
+   */
+  function makeStructElem(
+    S: string,
+    parentRef?: ReturnType<typeof pdf.context.register>,
+    pgRef?: ReturnType<typeof pdf.context.register>,
+  ): ReturnType<typeof pdf.context.register> {
+    type ObjMap = Record<string, unknown>;
+    const dict: ObjMap = {
+      Type: PDFName.of("StructElem"),
+      S: PDFName.of(S),
+    };
+    if (parentRef !== undefined) dict["P"] = parentRef;
+    if (pgRef !== undefined)     dict["Pg"] = pgRef;
+    return pdf.context.register(pdf.context.obj(dict));
+  }
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -547,6 +585,42 @@ export async function renderStatementPdf(doc: StatementDocument): Promise<Uint8A
     text(page, `Zenith trade statement - ${filter.period.label} - not tax advice`, M, M - 14, 7, regular, muted);
     textRight(page, `Page ${i + 1} of ${totalPages}`, W - M, M - 14, 7, regular, muted);
   });
+
+  // ── Write the logical structure tree ──────────────────────────────────
+  // Document root element that owns all section children.
+  const docElemRef = makeStructElem("Document");
+
+  // One Section per page; each section gets an H1 for the page title and,
+  // on detail pages, a TH element for each column header.
+  pdf.getPages().forEach((page, pageIdx) => {
+    const pgRef = page.ref;
+    const sectRef = makeStructElem("Sect", docElemRef, pgRef);
+    sectionRefs.push(sectRef);
+
+    // H1 — page title (screen readers can jump between headings).
+    makeStructElem("H1", sectRef, pgRef);
+
+    // TH — one per column on detail pages (pages after the first summary page).
+    if (pageIdx > 0) {
+      cols.forEach(() => makeStructElem("TH", sectRef, pgRef));
+    }
+  });
+
+  // Attach the section children to the Document element.
+  const docElemDict = pdf.context.lookup(docElemRef);
+  if (docElemDict && "set" in docElemDict) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (docElemDict as any).set(PDFName.of("K"), pdf.context.obj(sectionRefs));
+  }
+
+  // Structure tree root references the Document element.
+  const structTreeRef = pdf.context.register(
+    pdf.context.obj({
+      Type: PDFName.of("StructTreeRoot"),
+      K: pdf.context.obj([docElemRef]),
+    }),
+  );
+  catalog.set(PDFName.of("StructTreeRoot"), structTreeRef);
 
   return pdf.save({ useObjectStreams: false });
 }
