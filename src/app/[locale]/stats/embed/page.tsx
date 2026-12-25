@@ -16,7 +16,6 @@
 
 import { useEffect, useState } from "react";
 import { getProtocolStats, MOCK_STATS, type ProtocolStats } from "../../../../lib/api/stats";
-import Sparkline from "./Sparkline";
 
 function fmtUSD(n: number): string {
   if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
@@ -76,12 +75,6 @@ export default function StatsEmbedPage() {
               </div>
             </div>
           ))}
-        </div>
-      )}
-
-      {stats && (
-        <div style={{ marginTop: 16 }}>
-          <Sparkline data={stats.tvl_series ?? []} />
         </div>
       )}
     </div>

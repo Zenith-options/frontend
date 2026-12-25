@@ -6,25 +6,11 @@ pipeline, and branch protection setup.
 ## Contents
 
 - [Getting started](#getting-started)
-- [Security researchers & bug bounty program](#security-researchers--bug-bounty-program)
 - [Development workflow](#development-workflow)
 - [CI pipeline](#ci-pipeline)
 - [Bundle budgets](#bundle-budgets)
 - [Branch protection setup](#branch-protection-setup)
-- [Next.js config file (next.config.js is live)](#nextjs-config-file-nextconfigjs-is-live)
 - [TypeScript strictness](#typescript-strictness)
-- [Reporting a security vulnerability](#reporting-a-security-vulnerability)
-
----
-
-## Security researchers & bug bounty program
-
-If you have discovered a security vulnerability or potential defect affecting vault custody, smart contracts, backend APIs, or client signing surfaces:
-
-- **DO NOT open public GitHub issues or pull requests.**
-- Submit your finding confidentially via a **GitHub Private Security Advisory** on this repository or email encrypted reports to `security@zenith-options.org`.
-- Zenith maintains an active, public **Bug Bounty Program** with rewards up to **$25,000 USD / USDC** and full **Safe Harbour** protection for good-faith researchers.
-- Read the complete scope, asset inventory, and triage SLAs in [`docs/security/bug-bounty-program.md`](docs/security/bug-bounty-program.md) and [`SECURITY.md`](SECURITY.md).
 
 ---
 
@@ -51,63 +37,15 @@ alerts/live spot to actually load.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Next.js dev server with hot reload |
-| `npm run lint` | ESLint via `next lint` — advisory, warnings are allowed |
+| `npm run lint` | ESLint via `next lint` |
+| `npm run lint:ci` | Lint with `--max-warnings 0` (used in CI) |
 | `npm run typecheck` | `tsc --noEmit` — no emit, just types |
-| `npm test` | Vitest — runs all unit suites once (same as `vitest run`) |
-| `npm run test:watch` | Vitest in watch mode — re-runs affected suites on file save |
+| `npm test` | Jest unit tests |
+| `npm run test:ci` | Jest with coverage (used in CI) |
 | `npm run build` | Production build (`next build`) |
-| `npm run start` | Serve the production build |
-
-### `npm run lint` and CI strictness
-
-`npm run lint` runs `next lint` and allows warnings — it exits zero even with
-warnings. CI runs the same ESLint configuration with `--max-warnings 0`, so
-warnings are treated as errors there and exit non-zero.
-
-**CI is the strict gate.** The `lint` job in `ci.yml` runs lint with
-`--max-warnings 0`, so a PR that introduces any ESLint warning will fail CI
-even if it passes locally with `npm run lint`.
-
-Before opening a PR, reproduce the CI check exactly:
-
-```bash
-npx next lint --max-warnings 0
-```
-
-If that exits non-zero, fix or suppress (with an inline `eslint-disable`
-comment and a reason) every reported issue before pushing.
-
----
-
-## Scripts
-
-### `scripts/ts-ext-loader.mjs` and `scripts/register.mjs`
-
-These two files implement a Node.js ES module loader hook that resolves
-extensionless relative imports (e.g. `import foo from "./foo"`) to their
-`.ts` counterpart at runtime. This lets TypeScript source be executed directly
-by `node --test` without a prior compile step.
-
-**How to use them**
-
-Pass `register.mjs` via Node's `--import` flag when running TypeScript files
-directly under Node:
-
-```bash
-node --import ./scripts/register.mjs --test src/**/*.test.ts
-```
-
-`register.mjs` calls `register()` from `node:module` to activate
-`ts-ext-loader.mjs` as the resolver; you should never need to reference
-`ts-ext-loader.mjs` directly.
-
-**Current status**
-
-As of this writing neither file is wired up in `package.json` scripts or any
-CI workflow — `npm test` uses Vitest, which handles TypeScript natively.
-They are retained for contributors who want to run Node's built-in test runner
-against `.ts` files. If you add such a workflow, update the relevant
-`package.json` script to include `--import ./scripts/register.mjs`.
+| `npm run size` | Bundle budget check against `.next/` output |
+| `npm run api:check` | Validate backend fixture contracts against Zod schemas |
+| `npm run storybook` | Storybook dev server at `:6006` |
 
 ---
 
@@ -128,9 +66,9 @@ Four jobs run in **parallel**. All four must pass before a PR can be merged.
 
 | Job | Command | Failure condition |
 |---|---|---|
-| **lint** | `npx next lint --max-warnings 0` | Any ESLint error or warning |
+| **lint** | `npm run lint:ci` | Any ESLint error or warning |
 | **typecheck** | `npm run typecheck` | Any TypeScript error |
-| **unit** | `npm test` | Any failing test |
+| **unit** | `npm run test:ci` | Any failing test |
 | **build** | `npm run build` | Build failure |
 
 A coverage report artifact is uploaded on every run (14-day retention).
@@ -178,7 +116,7 @@ To check sizes locally:
 
 ```bash
 npm run build    # must run first — size-limit reads .next/
-npx size-limit
+npm run size
 ```
 
 To see what changed:
@@ -291,30 +229,6 @@ EOF
 
 ---
 
-## Next.js config file (next.config.js is live)
-
-The repo root contains three `next.config.*` files:
-
-| File | Status |
-|---|---|
-| `next.config.js` | **Live — this is the file Next.js loads** |
-| `next.config.mjs` | Dead (not loaded) |
-| `next.config.ts` | Dead (not loaded) |
-
-Next.js 14 resolves config files in this order:
-`next.config.js` → `next.config.mjs` → `next.config.ts`
-
-Because `next.config.js` exists, it wins and the other two are never read.
-If you need to change build config — headers, redirects, webpack, Sentry
-wrapping, `next-intl` plugin — edit **`next.config.js`** only.
-
-The `.mjs` file contains only the MDX plugin setup and the `.ts` file
-contains only a worker chunk-loading workaround. Neither is active. They
-are kept for reference but should not be edited; if their settings are
-needed they should be merged into `next.config.js`.
-
----
-
 ## TypeScript strictness
 
 The project uses `strict: false` with a manually curated set of strict
@@ -331,36 +245,15 @@ sub-flags enabled (see `tsconfig.json`). The currently enabled flags are:
 | `noFallthroughCasesInSwitch` | No implicit switch fallthrough |
 
 The remaining strict flags (`strictNullChecks`, `noImplicitAny`) are not yet
-enabled because they
+enabled because they surface ~200+ pre-existing type errors that need to be
+addressed incrementally. Tracked as a follow-up under
+**TODO(#103-strict): enable `strict: true`**.
 
----
+To check the current TypeScript error count:
 
-## Reporting a security vulnerability
+```bash
+npm run typecheck 2>&1 | grep "error TS" | wc -l
+```
 
-**Do not open a public issue, PR, or discussion for a security bug.**
-
-Security reports for the vault stack (vault contracts, vault backend API, and
-vault frontend surfaces) go through our coordinated vulnerability disclosure
-process. Researchers are the entry point for that program:
-
-- **Program page (scope, severity tiers, reward bands, safe harbour):**
-  [`docs/bug-bounty.md`](docs/bug-bounty.md)
-- **Repository security policy:** [`SECURITY.md`](SECURITY.md)
-- **Triage runbook (intake, SLAs, embargo/disclosure timeline):**
-  [`docs/triage-runbook.md`](docs/triage-runbook.md)
-
-### How to submit
-
-1. Read the scope and out-of-scope categories in
-   [`docs/bug-bounty.md`](docs/bug-bounty.md) before testing.
-2. Send the report to the private intake channel listed in
-   [`SECURITY.md`](SECURITY.md) — never via a public GitHub issue.
-3. Include reproduction steps, affected asset (contract ID / API endpoint /
-   frontend route), and impact assessment.
-
-You will receive an acknowledgement within the SLA defined in the triage
-runbook. Please respect the embargo window before any public disclosure.
-
-If you are unsure whether something is in scope, submit it anyway — triage
-will make the scope call, and good-faith reports are covered by the
-safe-harbour statement in the program page.
+PRs that **fix** pre-existing type errors are welcome. PRs that **add new**
+type errors will be blocked by the `Typecheck` required status check.

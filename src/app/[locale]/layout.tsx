@@ -18,10 +18,6 @@ import { NetworkMismatchBanner } from "../../components/NetworkMismatchBanner";
 import { SorobanEventBridge } from "../../components/SorobanEventBridge";
 import { CommandLayer } from "../../components/command/CommandLayer";
 import { TransactionTracker } from "../../components/TransactionTracker";
-import { FlagsProvider, resolveAllFlags } from "../../lib/flags";
-import { fetchRemoteConfig } from "../../lib/flags/fetchRemoteConfig";
-import { A11yRoot } from "../../components/a11y/A11yRoot";
-import { THEME_INIT_SCRIPT } from "../../lib/theme";
 
 const fraunces = Fraunces({
   subsets: ["latin"], weight: ["400","500","600","700"],
@@ -42,8 +38,6 @@ const localePath = (locale: string) => (locale === routing.defaultLocale ? "/" :
 
 export async function generateMetadata({ params }: LayoutParams): Promise<Metadata> {
   const { locale } = await params;
-  // generateMetadata runs before the layout body, so it must reject unknown locales too.
-  if (!isLocale(locale)) notFound();
   const t = await getTranslations({ locale, namespace: "metadata" });
   return {
     title: t("title"),
@@ -92,47 +86,26 @@ export default async function LocaleLayout({ children, params }: { children: Rea
     console.warn("[csp] no x-nonce request header — is src/middleware.ts running for this route?");
   }
 
-  // Flags are resolved here so SSR and the first client render agree; the
-  // provider swaps to live resolution after hydration.
-  const remoteConfig = await fetchRemoteConfig();
-  const initialFlags = resolveAllFlags({ remoteConfig, allowQueryOverride: false });
-
   return (
-    // suppressHydrationWarning: the theme script below sets data-theme on <html>
-    // before React hydrates, so the attribute differs from the server markup.
-    <html lang={locale} className={`${fraunces.variable} ${plexSans.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+    <html lang={locale} className={`${fraunces.variable} ${plexSans.variable} ${jetbrainsMono.variable}`}>
       <body>
-        <script nonce={nonce ?? undefined} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-black focus:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-        >
-          Skip to main content
-        </a>
         <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
-          <FlagsProvider initialFlags={initialFlags} initialRemoteConfig={remoteConfig}>
-            <A11yRoot />
-            <StoreHydrator />
-            <Toaster />
-            <SessionBanner />
-            <ContractErrorOverlay />
-            <QueryProvider>
-              <SpotFeedProvider>
-                <BackendDataProvider>
-                  <NetworkMismatchBanner />
-                  <SorobanEventBridge>
-                    <CommandLayer>
-                      <main id="main-content" role="main" tabIndex={-1}>
-                        {children}
-                      </main>
-                    </CommandLayer>
-                  </SorobanEventBridge>
-                </BackendDataProvider>
-                <PwaShell />
-              </SpotFeedProvider>
-            </QueryProvider>
-            <TransactionTracker />
-          </FlagsProvider>
+          <StoreHydrator />
+          <Toaster />
+          <SessionBanner />
+          <ContractErrorOverlay />
+          <QueryProvider>
+            <SpotFeedProvider>
+              <BackendDataProvider>
+                <NetworkMismatchBanner />
+                <SorobanEventBridge>
+                  <CommandLayer>{children}</CommandLayer>
+                </SorobanEventBridge>
+              </BackendDataProvider>
+              <PwaShell />
+            </SpotFeedProvider>
+          </QueryProvider>
+          <TransactionTracker />
         </NextIntlClientProvider>
       </body>
     </html>

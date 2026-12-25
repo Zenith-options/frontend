@@ -137,145 +137,105 @@
     "hotkeys": "Hotkeys",
     "hotkeysSoon": "Custom keyboard shortcut bindings coming soon. Export/import your bindings above."
   },
-  "vaults": {
-    "title": "Vaults",
-    "intro": "Deposit collateral into covered-option vaults and earn premium from writers.",
-    "discovery": {
-      "heading": "Vault Discovery",
-      "empty": "No vaults available yet.",
-      "searchPlaceholder": "Search vaults",
-      "columns": {
-        "vault": "Vault",
-        "collateral": "Collateral",
-        "navPerShare": "NAV / Share",
-        "apy": "APY",
-        "tvl": "TVL",
-        "status": "Status"
-      }
-    },
-    "status": {
-      "active": "Active",
-      "paused": "Paused",
-      "closed": "Closed",
-      "pending": "Pending"
-    },
-    "deposit": {
-      "title": "Deposit",
-      "amountLabel": "Amount",
-      "amountPlaceholder": "0.00",
-      "sharesReceived": "Shares received",
-      "submit": "Deposit",
-      "submitting": "Depositing…",
-      "success": "Deposit submitted.",
-      "error": "Deposit failed. Please try again."
-    },
-    "withdraw": {
-      "title": "Withdraw",
-      "amountLabel": "Shares",
-      "amountPlaceholder": "0.00",
-      "assetsReceived": "Assets received",
-      "submit": "Withdraw",
-      "submitting": "Withdrawing…",
-      "success": "Withdrawal submitted.",
-      "error": "Withdrawal failed. Please try again."
-    },
-    "epoch": {
-      "heading": "Epoch History",
-      "empty": "No epochs recorded yet.",
-      "count": "{count, plural, =0 {No epochs} one {# epoch} other {# epochs}}",
-      "queueCount": "{count, plural, =0 {Queue empty} one {# queued} other {# queued}}",
-      "columns": {
-        "epoch": "Epoch",
-        "startedAt": "Started",
-        "endedAt": "Ended",
-        "duration": "Duration",
-        "navPerShare": "NAV / Share",
-        "yield": "Yield"
-      }
-    },
-    "disclaimer": "Vault returns are not guaranteed. Past performance does not predict future results.",
-    "errors": {
-      "loadFailed": "Failed to load vault data.",
-      "notFound": "Vault not found.",
-      "insufficientBalance": "Insufficient balance.",
-      "invalidAmount": "Enter a valid amount."
-    },
-    "notifications": {
-      "v1": {
-        "epoch_opened": "Epoch {epoch} is open for deposits in {vault}.",
-        "epoch_closed": "Epoch {epoch} closed in {vault}.",
-        "nav_published": "NAV per share for {vault} is now {nav}.",
-        "premium_collected": "Premium collected for epoch {epoch} in {vault}.",
-        "assignment": "{vault} was assigned in epoch {epoch}. Review your position.",
-        "redemption_claimable": "Your redemption from {vault} is claimable.",
-        "redemption_expired": "Your redemption window for {vault} has expired.",
-        "vault_paused": "{vault} is paused. Deposits and new epochs are on hold.",
-        "vault_unpaused": "{vault} has resumed.",
-        "capacity_reached": "{vault} has reached capacity. New deposits are closed.",
-        "nav_drift": "NAV for {vault} drifted from the published value. Review the vault."
-      }
-    }
-  },
   "notFound": {
     "title": "Page not found",
     "back": "Back to the terminal"
   },
   "vaults": {
-    "capacity": "Capacity",
-    "remaining": "{amount} remaining",
-    "utilised": "{percent}% utilised",
-    "limitsAsOf": "Limits as of {time}",
-    "status": {
-      "open": "Deposits are open for epoch #{epoch}.",
-      "queued": "Deposits are closed this epoch. A deposit now is queued for epoch #{epoch}.",
-      "waitlist": "Vault is full. Join the waitlist; entry is not guaranteed.",
-      "closed": "Deposits are closed this epoch. The next deposit window opens {date}.",
-      "full": "Vault is full. No capacity remains.",
-      "paused": "Deposits are paused by the operator.",
-      "stale": "Limits are out of date. Deposits are read-only until they refresh."
+    "pageTitle": "Option-Writing Vaults",
+    "pageDescription": "Earn passive yield by providing liquidity to automated option-writing strategies. Premiums are collected each epoch and compounded into your share price.",
+    "mockBadge": "mock data — contracts not yet deployed",
+    "viewVault": "View Vault →",
+    "vaultFull": "Vault full",
+    "riskDisclosure": "Risk Disclosure: Option-writing vaults carry the risk of assignment at the strike price (for put vaults) or capping upside gains (for call vaults). Past APY does not guarantee future returns. Vault smart contracts are unaudited. Do not deposit more than you can afford to lose.",
+    "loading": "Loading vaults…",
+    "notFound": "Vault not found.",
+    "backToVaults": "Vaults",
+    "connectWallet": "Connect your wallet to deposit or withdraw.",
+    "riskDisclosureShort": "Vault contracts are unaudited. Deposits may be exposed to smart contract risk and assignment risk. Past returns do not guarantee future results.",
+    "apyMethodologyLabel": "APY Methodology",
+    "apyMethodologyClose": "Close",
+    "stats": {
+      "trailingApy": "trailing APY",
+      "tvl": "TVL",
+      "capacity": "Capacity",
+      "currentStrike": "Current Strike",
+      "expiry": "Expiry",
+      "underlying": "Underlying",
+      "sharePrice": "Share Price",
+      "epoch": "Epoch",
+      "mgmtFee": "Mgmt Fee",
+      "perfFee": "Perf Fee",
+      "noMgmtFee": "None"
     },
-    "form": {
-      "submit": "Deposit",
-      "submitQueued": "Queue deposit for epoch #{epoch}",
-      "submitWaitlist": "Join waitlist",
-      "maxHint": "Up to {amount} per deposit",
-      "overMax": "Amount is above the {amount} limit for this vault.",
-      "pricedIn": "Priced in epoch #{epoch}.",
-      "pricedWaitlist": "Epoch is assigned when you are admitted from the waitlist.",
-      "sharesOpen": "Shares appear when this deposit window closes, {date}.",
-      "sharesQueued": "Shares appear when the next deposit window closes.",
-      "sharesWaitlist": "Shares appear once you are admitted and that window closes.",
-      "capacityChanged": "The vault filled while your deposit was in flight, so it was not accepted. Lower the amount or join the waitlist.",
-      "submitFailed": "Deposit was not submitted. Try again."
-    }
-  },
-  "vaultDisclosure": {
-    "title": "Vault Risk Disclosure",
-    "checking": "Checking disclosure status…",
-    "p1": "Option-writing vaults sell call or put options on the underlying asset to earn premium. Premium income is not guaranteed and may not offset losses.",
-    "p2": "Assignment risk: the vault may be assigned at the strike price. Put vaults may be forced to buy the underlying above its market value. Call vaults may have upside capped at the strike.",
-    "p3": "Loss scenarios: a sharp move in the underlying can produce losses larger than the premium collected. You can lose part or all of your deposit.",
-    "p4": "Vault smart contracts are unaudited and may contain defects. Deposits are exposed to smart contract risk.",
-    "p5": "Past APY does not predict future returns. Deposit only funds you can afford to lose.",
-    "acceptRisks": "I have read the disclosure above and accept its risks.",
-    "attestJurisdiction": "I confirm I am not a resident of, and am not acting on behalf of a person in, a jurisdiction where these vaults are restricted.",
-    "accept": "Accept disclosure",
-    "accepting": "Recording acceptance…",
-    "acceptedAt": "Accepted {date}",
-    "versionLabel": "Disclosure version {version}",
-    "depositBlocked": "Deposit unavailable",
-    "reason": {
-      "DISCLOSURE_NOT_ACCEPTED": "Accept the current risk disclosure to deposit.",
-      "DISCLOSURE_VERSION_STALE": "The risk disclosure has been updated. Review and accept the new version to continue.",
-      "JURISDICTION_NOT_ELIGIBLE": "Vault deposits are not available for the jurisdiction you declared. If you believe this is an error, contact support."
-    }
-  },
-  "tradeTicket": {
+    "phase": {
+      "deposit": "Deposit Window",
+      "active": "Epoch Active",
+      "settlement": "Settlement",
+      "depositNote": "Deposits open · Withdrawals processed at epoch start",
+      "activeNote": "Epoch in progress · Withdrawals queued until settlement",
+      "settlementNote": "Settling position · Final P&L being calculated"
+    },
+    "history": {
+      "title": "Historical Epochs",
+      "epochCol": "Epoch",
+      "activeCol": "Active",
+      "settlementCol": "Settlement",
+      "strikeCol": "Strike",
+      "premiumCol": "Premium/Share",
+      "outcomeCol": "Outcome",
+      "returnCol": "Return",
+      "expired": "Expired",
+      "exercised": "Exercised"
+    },
+    "howItWorks": "How This Vault Works",
+    "epochTimeline": "Epoch Timeline",
+    "yourPosition": "Your Position",
+    "positionShares": "Shares",
+    "positionTotalValue": "Total Value",
+    "positionAccruedPremium": "Accrued Premium",
+    "positionQueuedWithdrawal": "Queued Withdrawal",
+    "positionQueuedUnit": "{shares} shares",
+    "feeDisclosure": "Fee Disclosure",
+    "feeManagement": "Management: {pct}% annually on TVL",
+    "feeNoManagement": "No management fee",
+    "feePerformance": "Performance: {pct}% on net positive epoch returns",
+    "deposit": {
+      "tab": "Deposit",
+      "description": "Deposit USDC into the vault. Shares are issued at the current NAV of {price}/share.",
+      "amountLabel": "Amount (USDC)",
+      "sharesEstimate": "≈ {shares} shares",
+      "queuedNotice": "Deposits during active epochs are queued for the next epoch start.",
+      "button": "Deposit",
+      "buttonPending": "Confirming…"
+    },
+    "withdraw": {
+      "tab": "Withdraw",
+      "description": "Withdrawal requests are queued and processed at the end of the current epoch. Shares are redeemed at the final NAV after settlement.",
+      "sharesLabel": "Shares to Withdraw",
+      "usdcEstimate": "≈ {usdc} USDC at current NAV",
+      "note": "Queued withdrawals are processed at epoch settlement. You will receive USDC at the final share price after fees.",
+      "button": "Queue Withdrawal",
+      "buttonPending": "Queuing…"
+    },
+    "degraded": {
+      "snapshotBanner": "Showing cached data from {age} — live API unreachable.",
+      "partialBanner": "Partial data received — share price could not be confirmed.",
+      "actionsDisabled": "Deposits and withdrawals are disabled until live data can be confirmed.",
+      "snapshotLabel": "Cached",
+      "partialLabel": "Partial data"
+    },
     "errors": {
-      "wallet_rejected": "You rejected the transaction in your wallet.",
-      "validation_failed": "Invalid request. Check your inputs and try again.",
-      "network_error": "Network error. Check your connection and try again.",
-      "backend_error": "Backend error. Try again shortly."
+      "fetchFailed": "Failed to load vaults",
+      "depositFailed": "Deposit failed",
+      "withdrawFailed": "Withdrawal failed",
+      "navUnconfirmed": "Cannot deposit or withdraw: the current NAV could not be confirmed. Showing cached data.",
+      "dismissError": "Dismiss"
+    },
+    "tx": {
+      "depositSuccess": "Deposit confirmed. TX: {txId}",
+      "withdrawSuccess": "Withdrawal queued for epoch end. TX: {txId}",
+      "withdrawImmediate": "Withdrawal confirmed. TX: {txId}"
     }
   }
 }

@@ -23,25 +23,20 @@ export function TradeTicket({
   const {
     showTradeConfirm, setShowTradeConfirm, tradeError, setTradeError,
     submitting, balance, qty, tradeGreeks, collateral,
-    insufficientFunds, notSignedIn, canSubmit, integrityBlocked, execTrade,
+    insufficientFunds, notSignedIn, integrityBlocked, execTrade,
   } = useTradeTicket({ trade, sym, expiry, spot, contracts, onDone: onExecuted });
 
   if (!trade || !tradeGreeks) return null;
 
   // Any condition that disables the action button.
-  const actionDisabled = insufficientFunds || !canSubmit || integrityBlocked;
+  const actionDisabled = insufficientFunds || notSignedIn || integrityBlocked;
 
   return (
     <>
-      <aside aria-busy={submitting} style={{
+      <aside style={{
         width: 316, flexShrink: 0, borderLeft: "1px solid var(--border-default)",
         overflowY: "auto", background: "var(--bg-raised)", display: "flex", flexDirection: "column",
       }}>
-
-        {/* Screen-reader mirror of submission status; reuses existing copy, no layout. */}
-        <div role="status" aria-live={tradeError ? "assertive" : "polite"} className="sr-only">
-          {submitting ? "Submitting…" : tradeError ?? ""}
-        </div>
 
         <div style={{
           padding: "12px 16px", borderBottom: "1px solid var(--border-default)",
@@ -164,15 +159,16 @@ export function TradeTicket({
               borderRadius: 0, overflow: "hidden",
             }}>
               <button
-                onClick={() => setContracts((c) => String(Math.max(1, (parseFloat(c) || 1) - 1)))}
+                onClick={() => setContracts((c) => String(Math.max(0.01, (parseFloat(c) || 1) - 1)))}
                 style={{
                   width: 36, height: 40, border: "none", background: "none",
                   color: "var(--text-mid)", fontSize: 18, cursor: "pointer",
                 }}
               >−</button>
               <input
-                type="number" min="1" step="1" value={contracts}
+                type="number" min="0.01" step="0.01" value={contracts}
                 onChange={(e) => setContracts(e.target.value)}
+                onBlur={(e) => setContracts(String(Math.max(0.01, parseFloat(e.target.value) || 1)))}
                 style={{
                   flex: 1, height: 40, border: "none", background: "none", textAlign: "center",
                   fontFamily: "var(--font-mono)", fontSize: 16, color: "var(--text-hi)", outline: "none",
@@ -234,14 +230,14 @@ export function TradeTicket({
           </div>
           <button
             onClick={() => { setTradeError(null); setShowTradeConfirm(true); }}
-            disabled={actionDisabled || submitting}
-            aria-disabled={actionDisabled || submitting}
+            disabled={actionDisabled}
+            aria-disabled={actionDisabled}
             title={integrityBlocked ? "Trading disabled — data integrity check failed" : undefined}
             style={{
               width: "100%", height: 44, borderRadius: 0, border: "none",
-              cursor: actionDisabled || submitting ? "default" : "pointer",
+              cursor: actionDisabled ? "default" : "pointer",
               fontSize: 14, fontWeight: 700,
-              opacity: actionDisabled || submitting ? 0.5 : 1,
+              opacity: actionDisabled ? 0.5 : 1,
               background: integrityBlocked
                 ? "var(--put)"
                 : trade.side === "call" ? "var(--call)" : "var(--put)",
@@ -252,11 +248,6 @@ export function TradeTicket({
               ? "⚠ Data integrity check failed"
               : `${trade.mode === "write" ? "Write" : "Buy"} ${trade.side.toUpperCase()} @ ${fmtK(trade.row.strike)}`}
           </button>
-          {!canSubmit && (
-            <div style={{ marginTop: 6, fontSize: 11, color: "var(--text-lo)" }}>
-              Connect your wallet to enable trading.
-            </div>
-          )}
         </div>
 
         <div style={{ padding: "14px 16px" }}>
@@ -286,7 +277,6 @@ export function TradeTicket({
       </aside>
 
       <ConfirmDialog
-        open={showTradeConfirm}
         title={`${trade.mode === "write" ? "Write" : "Buy"} ${sym} ${trade.side.toUpperCase()}`}
         confirmLabel={submitting ? "Submitting…" : `Confirm ${trade.mode === "write" ? "Write" : "Buy"}`}
         onConfirm={execTrade}

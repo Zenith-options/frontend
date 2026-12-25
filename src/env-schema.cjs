@@ -45,20 +45,12 @@ const serverEnvSchema = z.object({
 });
 
 const clientEnvSchema = z.object({
-  NEXT_PUBLIC_API_URL: z.string().min(1).url().optional(),
-  NEXT_PUBLIC_BACKEND_URL: z.string().min(1).url(),
+  NEXT_PUBLIC_API_URL: z.string().url().optional(),
   NEXT_PUBLIC_STELLAR_NETWORK: z.enum(["testnet", "mainnet"]).optional(),
   NEXT_PUBLIC_STELLAR_TESTNET_CONTRACT_ID: contractId,
   NEXT_PUBLIC_STELLAR_MAINNET_CONTRACT_ID: contractId,
   NEXT_PUBLIC_APP_VERSION: z.string().optional(),
   NEXT_PUBLIC_BUILD_SHA: z.string().optional(),
-
-  // Vaults data source (src/lib/api/vaults.ts). Unset or "" means the mock fixtures;
-  // anything but "live" uses the mock.
-  NEXT_PUBLIC_VAULTS: z.preprocess(
-    (value) => (value === "" ? undefined : value),
-    z.enum(["mock", "live"]).optional()
-  ),
 
   // Governance (#89): governable contract IDs, per network. All optional so a
   // deployment without governance still boots — the wizard degrades to a
@@ -114,21 +106,9 @@ function parseEnv(input) {
   const result = envSchema.safeParse(input);
   if (!result.success) {
     const details = result.error.issues
-      .map((issue) => {
-        const name = issue.path.join(".");
-        return `  ${name}: ${issue.message}`;
-      })
-      .join("\n");
-    throw new Error(
-      [
-        "Invalid environment configuration. The following variables are missing or invalid:",
-        "",
-        details,
-        "",
-        "Copy .env.local.example to .env.local and fill in the required values:",
-        "  cp .env.local.example .env.local",
-      ].join("\n"),
-    );
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("\n  ");
+    throw new Error(`Invalid environment configuration:\n  ${details}`);
   }
   return result.data;
 }

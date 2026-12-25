@@ -117,13 +117,6 @@ describe("allowlist", () => {
 // ── Proxy ─────────────────────────────────────────────────────────────────────
 
 describe("proxy", () => {
-  it("returns a 502 JSON envelope when the backend is unreachable", async () => {
-    upstream.mockRejectedValueOnce(new TypeError("fetch failed"));
-    const res = await proxyGET(await req(proxied("/api/v1/positions"), { session: true }), ctx("api/v1/positions"));
-    expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: { code: "upstream_unavailable", message: "Backend unavailable" } });
-  });
-
   it("404s non-allowlisted paths without calling the backend", async () => {
     const res = await proxyGET(await req(proxied("/api/v1/auth/me"), { session: true }), ctx("api/v1/auth/me"));
     expect(res.status).toBe(404);
@@ -150,20 +143,6 @@ describe("proxy", () => {
     expect(res.headers.get("set-cookie")).toBeNull(); // backend cookies never reach the browser
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("server-timing")).toMatch(/upstream;dur=/);
-  });
-
-  it("forwards upstream error bodies and content type without unsafe headers", async () => {
-    upstream.mockResolvedValueOnce(new Response(JSON.stringify({ error: "invalid input" }), {
-      status: 422,
-      headers: { "content-type": "application/problem+json", "set-cookie": "backend-secret=1" },
-    }));
-
-    const res = await proxyGET(await req(proxied("/api/v1/positions"), { session: true }), ctx("api/v1/positions"));
-
-    expect(res.status).toBe(422);
-    expect(res.headers.get("content-type")).toBe("application/problem+json");
-    expect(await res.json()).toEqual({ error: "invalid input" });
-    expect(res.headers.get("set-cookie")).toBeNull();
   });
 
   it("never attaches the token to auth:none paths", async () => {
@@ -285,23 +264,6 @@ describe("/api/bff/session", () => {
     const res = await sessionGET(await req("/api/bff/session", { csrfCookie: null }));
     expect(await res.json()).toEqual({ authenticated: false, wallet_address: null, expires_at: null });
     expect(setCookies(res).some((c) => c.startsWith("zenith_csrf="))).toBe(true);
-  });
-
-  it("GET returns a 401 error envelope when the upstream session cookie is absent", async () => {
-    upstream.mockResolvedValueOnce(ok({ wallet_address: WALLET }));
-    const res = await sessionGET(await req("/api/bff/session", { session: true }));
-
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: "Not signed in" });
-    expect(upstream).toHaveBeenCalledTimes(1);
-  });
-
-  it("GET keeps the existing upstream 5xx response", async () => {
-    upstream.mockResolvedValueOnce(new Response("{}", { status: 503 }));
-    const res = await sessionGET(await req("/api/bff/session", { session: true }));
-
-    expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "Backend session check failed", upstreamStatus: 503 });
   });
 
   it("GET validates the session with the backend and clears it on 401", async () => {

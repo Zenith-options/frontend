@@ -1,100 +1,36 @@
 /**
- * @module vault  (MARGIN-COLLATERAL VAULT — single instance)
+ * Vault on-chain operations: deposit collateral into the Zenith vault
+ * contract and withdraw free collateral back to the wallet.
  *
- * On-chain operations for the Zenith **margin-collateral vault**: deposit
- * collateral and withdraw free collateral back to the wallet.
- *
- * ┌──────────────────────────────────────────────────────────────────────────┐
- * │  SURFACE DISAMBIGUATION — READ THIS BEFORE TOUCHING EITHER FILE          │
- * │                                                                           │
- * │  There are TWO unrelated vault surfaces in this codebase:                │
- * │                                                                           │
- * │  1. MARGIN-COLLATERAL VAULT  ← YOU ARE HERE                              │
- * │     • File   : src/lib/api/vault.ts   (singular)                         │
- * │     • Env    : NEXT_PUBLIC_VAULT_CONTRACT_ID                             │
- * │     • Purpose: Holds user collateral that backs open option positions.   │
- * │                One contract, one global instance per network.            │
- * │     • BFF    : POST /api/v1/onchain/build-deposit                        │
- * │                POST /api/v1/onchain/build-withdraw                       │
- * │                                                                          │
- * │  2. PHASE 2 OPTIONS VAULTS  ← src/lib/api/vaults.ts  (plural)           │
- * │     • File   : src/lib/api/vaults.ts  (plural)                          │
- * │     • Env    : NEXT_PUBLIC_VAULTS=mock|live                              │
- * │     • Purpose: Share-based, epoch-driven option-writing vaults.          │
- * │                Multiple instances; registry exposed via /api/v1/vaults.  │
- * │     • BFF    : GET/POST /api/v1/vaults/*                                 │
- * │                                                                          │
- * │  Full reference: docs/vault-surfaces.md                                  │
- * └──────────────────────────────────────────────────────────────────────────┘
- *
- * Signing: currently uses Freighter directly (`freighterApi.signTransaction`).
- * For multi-wallet support (xBull, Ledger, WalletConnect) see the
- * `VaultWalletAdapter` in src/lib/api/vaultWalletAdapter.ts and issue #252.
- *
- * Transaction flow:
- *   1. Call the BFF to build a Soroban transaction XDR (amounts computed
- *      server-side; client never constructs the transaction itself).
- *   2. Sign the XDR via the wallet adapter.
- *   3. Submit to Horizon/Soroban RPC via submitTransactionXdr.
- *   4. Ask the BFF to confirm ledger inclusion and re-read state.
+ * Both flows use the same pattern:
+ *   1. Ask the backend to build a Soroban transaction XDR.
+ *   2. Ask Freighter to sign it.
+ *   3. Submit to Horizon/Soroban RPC.
+ *   4. Return the confirmed transaction hash.
  *
  * The contract address lives in NEXT_PUBLIC_VAULT_CONTRACT_ID; if not
  * set the helpers throw so the UI can surface a clear error rather than
  * sending garbage.
  *
- * Resilience (#282): the BFF owns the Soroban RPC provider pool, failover,
- * batching, and read-after-write confirmation. This module surfaces the
- * freshness/confirmation status the BFF returns so the UI can render
- * degraded states explicitly instead of showing stale balances.
+ * History comes from Horizon contract-event filtering; we translate those
+ * into a lightweight VaultEvent shape for the UI.
  */
 
 import { submitTransactionXdr } from "./stellar";
-import { Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import freighterApi from "@stellar/freighter-api";
 import { bffFetch } from "./client";
-import { IDEMPOTENCY_HEADER } from "./resilience/idempotency";
-import {
-  createFreighterAdapter,
-  type VaultWalletAdapter,
-} from "./vaultWalletAdapter";
 
 export const VAULT_CONTRACT_ID =
   process.env.NEXT_PUBLIC_VAULT_CONTRACT_ID ?? null;
-
-const NETWORK_PASSPHRASE =
-  process.env.NEXT_PUBLIC_STELLAR_NETWORK === "mainnet"
-    ? Networks.PUBLIC
-    : Networks.TESTNET;
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-/**
- * Freshness of the state returned by the BFF after a write.
- * - `confirmed`: ledger inclusion observed and state re-read.
- * - `pending`: submission accepted but confirmation timed out; the UI should
- *   show a "pending confirmation" state and poll rather than re-submit.
- */
-export type VaultConfirmationStatus = "confirmed" | "pending";
-
 export interface VaultOperationResult {
   txHash: string;
   amount: number;
   operation: "deposit" | "withdraw";
-  /** Read-after-write confirmation status from the BFF. */
-  status: VaultConfirmationStatus;
-  /** Ledger the write was observed in, when confirmed. */
-  ledger?: number;
-  /** Re-read state after the write, when the BFF returned it. */
-  state?: VaultStateSnapshot;
-}
-
-/** Post-write snapshot of the balances the UI renders. */
-export interface VaultStateSnapshot {
-  nav?: number;
-  shareBalance?: number;
-  tokenBalance?: number;
-  ledger?: number;
 }
 
 export type VaultEventType = "deposit" | "withdraw";
@@ -108,114 +44,17 @@ export interface VaultEvent {
 }
 
 // ---------------------------------------------------------------------------
-// Read-after-write confirmation
-// ---------------------------------------------------------------------------
-
-/**
- * Documented timeout (ms) the BFF waits for ledger inclusion before falling
- * back to the `pending` state. Kept in sync with the server-side client.
- */
-export const VAULT_CONFIRMATION_TIMEOUT_MS = 30_000;
-
-interface ConfirmationResponse {
-  status?: VaultConfirmationStatus;
-  ledger?: number;
-  state?: VaultStateSnapshot;
-}
-
-/**
- * Asks the BFF to wait for ledger inclusion and re-read affected state.
- * Never re-submits the signed transaction: on timeout the BFF returns
- * `pending` and the caller surfaces a degraded state.
- */
-async function confirmVaultWrite(
-  txHash: string,
-  operation: "deposit" | "withdraw"
-): Promise<ConfirmationResponse> {
-  try {
-    const res = await bffFetch("/api/v1/onchain/confirm", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        tx_hash: txHash,
-        operation,
-        timeout_ms: VAULT_CONFIRMATION_TIMEOUT_MS,
-      }),
-    });
-
-    if (!res.ok) return { status: "pending" };
-    return (await res.json()) as ConfirmationResponse;
-  } catch {
-    // Network/parse failure: treat as pending rather than claiming success.
-    return { status: "pending" };
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Backend-assisted transaction building
 // ---------------------------------------------------------------------------
 
 /**
- * Thrown when a signed vault transaction may or may not have reached the
- * ledger: the submit timed out or its response was dropped, and the chain did
- * not confirm it. This is not a failure. Callers must not re-sign or resubmit
- * a different transaction for the same intent; they show `txHash` and wait.
- */
-export class VaultSubmissionUnknownError extends Error {
-  readonly txHash: string;
-
-  constructor(txHash: string) {
-    super("Transaction submitted but not yet confirmed. Check the explorer before trying again.");
-    this.name = "VaultSubmissionUnknownError";
-    this.txHash = txHash;
-  }
-}
-
-/**
- * Submits a signed vault transaction. The hash is computed locally before
- * submitting, so an ambiguous failure can be resolved against the ledger
- * instead of being treated as "not submitted".
- */
-async function submitSignedVaultTx(
-  signedXdr: string,
-  operation: "deposit" | "withdraw"
-): Promise<{ hash: string; confirmation: ConfirmationResponse }> {
-  const hash = TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE).hash().toString("hex");
-  try {
-    await submitTransactionXdr(signedXdr);
-  } catch {
-    // Timeouts, dropped responses and 5xx can all follow an accepted submit.
-    // Only the ledger can say which, so look before deciding.
-    const confirmation = await confirmVaultWrite(hash, operation);
-    if (confirmation.status !== "confirmed") throw new VaultSubmissionUnknownError(hash);
-    return { hash, confirmation };
-  }
-
-  // Read-after-write: wait for inclusion and re-read state before returning.
-  const confirmation = await confirmVaultWrite(hash, operation);
-  return { hash, confirmation };
-}
-
-/**
- * Asks the backend to build an XDR for a vault deposit, signs it via the
- * provided wallet adapter (Freighter, xBull, Ledger, or WalletConnect), and
- * submits it to Horizon.
- *
- * `idempotencyKey` identifies this user intent (see useIdempotencyKey). Reusing
- * it on a retry makes the backend return the original build, so a resubmit
- * can't create a second deposit.
- *
- * `adapter` defaults to a Freighter adapter for backward compatibility. Pass
- * the result of `createXBullAdapter`, `createLedgerAdapter`, or
- * `createWalletConnectAdapter` (all from `./vaultWalletAdapter`) to sign with
- * a different wallet.
+ * Asks the backend to build an XDR for a vault deposit, has Freighter sign
+ * it, submits to Horizon, and returns the tx hash.
  */
 export async function depositToVault(
   address: string,
   amount: number,
-  _session: string,
-  idempotencyKey: string,
-  adapter?: VaultWalletAdapter
+  _session: string
 ): Promise<VaultOperationResult> {
   if (!VAULT_CONTRACT_ID) {
     throw new Error(
@@ -223,13 +62,10 @@ export async function depositToVault(
     );
   }
 
-  const signer =
-    adapter ?? createFreighterAdapter(address, NETWORK_PASSPHRASE);
-
   // Authenticated by the BFF session cookie (#118).
   const buildRes = await bffFetch("/api/v1/onchain/build-deposit", {
     method: "POST",
-    headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: idempotencyKey },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
       wallet_address: address,
       amount: amount.toString(),
@@ -244,35 +80,25 @@ export async function depositToVault(
   }
 
   const { xdr } = (await buildRes.json()) as { xdr: string };
-  const signed = await signer.signTransaction(xdr);
-  const { hash, confirmation } = await submitSignedVaultTx(signed, "deposit");
+  const signed = await freighterApi.signTransaction(xdr, {
+    accountToSign: address,
+  });
+  const { hash } = await submitTransactionXdr(signed);
 
-  return {
-    txHash: hash,
-    amount,
-    operation: "deposit",
-    status: confirmation.status ?? "pending",
-    ledger: confirmation.ledger,
-    state: confirmation.state,
-  };
+  return { txHash: hash, amount, operation: "deposit" };
 }
 
 /**
  * Withdraw free (unlocked) collateral from the vault back to the wallet.
  * Validates against the backend's free-collateral figure before building the
  * transaction so the user gets an early rejection rather than an on-chain
- * failure. `idempotencyKey` works as in `depositToVault`.
- *
- * `adapter` defaults to a Freighter adapter for backward compatibility. See
- * `depositToVault` for the multi-wallet pattern.
+ * failure.
  */
 export async function withdrawFromVault(
   address: string,
   amount: number,
   _session: string,
-  freeCollateral: number,
-  idempotencyKey: string,
-  adapter?: VaultWalletAdapter
+  freeCollateral: number
 ): Promise<VaultOperationResult> {
   if (!VAULT_CONTRACT_ID) {
     throw new Error(
@@ -287,13 +113,10 @@ export async function withdrawFromVault(
     );
   }
 
-  const signer =
-    adapter ?? createFreighterAdapter(address, NETWORK_PASSPHRASE);
-
   // Authenticated by the BFF session cookie (#118).
   const buildRes = await bffFetch("/api/v1/onchain/build-withdraw", {
     method: "POST",
-    headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: idempotencyKey },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
       wallet_address: address,
       amount: amount.toString(),
@@ -308,17 +131,12 @@ export async function withdrawFromVault(
   }
 
   const { xdr } = (await buildRes.json()) as { xdr: string };
-  const signed = await signer.signTransaction(xdr);
-  const { hash, confirmation } = await submitSignedVaultTx(signed, "withdraw");
+  const signed = await freighterApi.signTransaction(xdr, {
+    accountToSign: address,
+  });
+  const { hash } = await submitTransactionXdr(signed);
 
-  return {
-    txHash: hash,
-    amount,
-    operation: "withdraw",
-    status: confirmation.status ?? "pending",
-    ledger: confirmation.ledger,
-    state: confirmation.state,
-  };
+  return { txHash: hash, amount, operation: "withdraw" };
 }
 
 // ---------------------------------------------------------------------------

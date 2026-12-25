@@ -137,62 +137,105 @@
     "hotkeys": "Atalhos de teclado",
     "hotkeysSoon": "Atalhos de teclado personalizados em breve. Exporte/importe seus atalhos acima."
   },
-  "vaults": {
-    "notifications": {
-      "v1": {
-        "epoch_opened": "A época {epoch} está aberta para depósitos em {vault}.",
-        "epoch_closed": "A época {epoch} foi encerrada em {vault}.",
-        "nav_published": "O NAV por cota de {vault} agora é {nav}.",
-        "premium_collected": "Prêmio coletado para a época {epoch} em {vault}.",
-        "assignment": "{vault} foi atribuído na época {epoch}. Revise sua posição.",
-        "redemption_claimable": "Seu resgate de {vault} já pode ser reclamado.",
-        "redemption_expired": "A janela de resgate de {vault} expirou.",
-        "vault_paused": "{vault} está pausado. Depósitos e novas épocas estão suspensos.",
-        "vault_unpaused": "{vault} foi retomado.",
-        "capacity_reached": "{vault} atingiu a capacidade. Novos depósitos estão fechados.",
-        "nav_drift": "O NAV de {vault} desviou do valor publicado. Revise o cofre."
-      }
-    }
-  },
   "notFound": {
     "title": "Página não encontrada",
     "back": "Voltar ao terminal"
   },
   "vaults": {
-    "capacity": "Capacidade",
-    "remaining": "{amount} restantes",
-    "utilised": "{percent}% utilizado",
-    "limitsAsOf": "Limites em {time}",
-    "status": {
-      "open": "Os depósitos estão abertos para a época #{epoch}.",
-      "queued": "Os depósitos estão fechados nesta época. Um depósito agora entra na fila para a época #{epoch}.",
-      "waitlist": "O cofre está cheio. Entre na lista de espera; a entrada não é garantida.",
-      "closed": "Os depósitos estão fechados nesta época. A próxima janela de depósito abre em {date}.",
-      "full": "O cofre está cheio. Não há capacidade restante.",
-      "paused": "Os depósitos estão pausados pelo operador.",
-      "stale": "Os limites estão desatualizados. Os depósitos são somente leitura até que sejam atualizados."
+    "pageTitle": "Cofres de emissão de opções",
+    "pageDescription": "Ganhe rendimento passivo fornecendo liquidez a estratégias automatizadas de emissão de opções. Os prêmios são coletados a cada época e reinvestidos no preço das suas cotas.",
+    "mockBadge": "dados de teste — contratos ainda não implantados",
+    "viewVault": "Ver cofre →",
+    "vaultFull": "Cofre cheio",
+    "riskDisclosure": "Divulgação de riscos: os cofres de emissão de opções carregam o risco de atribuição ao preço de exercício (para cofres de put) ou de limitar os ganhos (para cofres de call). O APY passado não garante resultados futuros. Os contratos inteligentes de cofre não foram auditados. Não deposite mais do que pode perder.",
+    "loading": "Carregando cofres…",
+    "notFound": "Cofre não encontrado.",
+    "backToVaults": "Cofres",
+    "connectWallet": "Conecte sua carteira para depositar ou sacar.",
+    "riskDisclosureShort": "Os contratos de cofre não foram auditados. Os depósitos podem estar expostos a riscos de contrato inteligente e de atribuição. Resultados passados não garantem resultados futuros.",
+    "apyMethodologyLabel": "Metodologia de APY",
+    "apyMethodologyClose": "Fechar",
+    "stats": {
+      "trailingApy": "APY histórico",
+      "tvl": "TVL",
+      "capacity": "Capacidade",
+      "currentStrike": "Strike atual",
+      "expiry": "Vencimento",
+      "underlying": "Ativo subjacente",
+      "sharePrice": "Preço por cota",
+      "epoch": "Época",
+      "mgmtFee": "Taxa de gestão",
+      "perfFee": "Taxa de desempenho",
+      "noMgmtFee": "Nenhuma"
     },
-    "form": {
-      "submit": "Depositar",
-      "submitQueued": "Enfileirar depósito para a época #{epoch}",
-      "submitWaitlist": "Entrar na lista de espera",
-      "maxHint": "Até {amount} por depósito",
-      "overMax": "O valor está acima do limite de {amount} deste cofre.",
-      "pricedIn": "Precificado na época #{epoch}.",
-      "pricedWaitlist": "A época é atribuída quando você for admitido pela lista de espera.",
-      "sharesOpen": "As cotas aparecem quando esta janela de depósito fechar, {date}.",
-      "sharesQueued": "As cotas aparecem quando a próxima janela de depósito fechar.",
-      "sharesWaitlist": "As cotas aparecem assim que você for admitido e essa janela fechar.",
-      "capacityChanged": "O cofre encheu enquanto seu depósito estava em andamento, então ele não foi aceito. Reduza o valor ou entre na lista de espera.",
-      "submitFailed": "O depósito não foi enviado. Tente novamente."
-    }
-  },
-  "tradeTicket": {
+    "phase": {
+      "deposit": "Janela de depósito",
+      "active": "Época ativa",
+      "settlement": "Liquidação",
+      "depositNote": "Depósitos abertos · Saques processados no início da época",
+      "activeNote": "Época em andamento · Saques na fila até a liquidação",
+      "settlementNote": "Liquidando posição · Calculando P&L final"
+    },
+    "history": {
+      "title": "Épocas históricas",
+      "epochCol": "Época",
+      "activeCol": "Ativo",
+      "settlementCol": "Liquidação",
+      "strikeCol": "Strike",
+      "premiumCol": "Prêmio/cota",
+      "outcomeCol": "Resultado",
+      "returnCol": "Retorno",
+      "expired": "Expirada",
+      "exercised": "Exercida"
+    },
+    "howItWorks": "Como este cofre funciona",
+    "epochTimeline": "Linha do tempo da época",
+    "yourPosition": "Sua posição",
+    "positionShares": "Cotas",
+    "positionTotalValue": "Valor total",
+    "positionAccruedPremium": "Prêmio acumulado",
+    "positionQueuedWithdrawal": "Saque na fila",
+    "positionQueuedUnit": "{shares} cotas",
+    "feeDisclosure": "Divulgação de taxas",
+    "feeManagement": "Gestão: {pct}% ao ano sobre TVL",
+    "feeNoManagement": "Sem taxa de gestão",
+    "feePerformance": "Desempenho: {pct}% sobre retornos positivos líquidos por época",
+    "deposit": {
+      "tab": "Depositar",
+      "description": "Deposite USDC no cofre. As cotas são emitidas ao NAV atual de {price}/cota.",
+      "amountLabel": "Valor (USDC)",
+      "sharesEstimate": "≈ {shares} cotas",
+      "queuedNotice": "Depósitos durante épocas ativas ficam na fila para o início da próxima época.",
+      "button": "Depositar",
+      "buttonPending": "Confirmando…"
+    },
+    "withdraw": {
+      "tab": "Sacar",
+      "description": "Os pedidos de saque ficam na fila e são processados ao final da época atual. As cotas são resgatadas ao NAV final após as taxas.",
+      "sharesLabel": "Cotas a sacar",
+      "usdcEstimate": "≈ {usdc} USDC ao NAV atual",
+      "note": "Os saques na fila são processados na liquidação da época. Você receberá USDC ao preço final por cota após as taxas.",
+      "button": "Colocar saque na fila",
+      "buttonPending": "Colocando na fila…"
+    },
+    "degraded": {
+      "snapshotBanner": "Exibindo dados em cache de {age} atrás — API ao vivo indisponível.",
+      "partialBanner": "Dados parciais recebidos — preço por cota não pôde ser confirmado.",
+      "actionsDisabled": "Depósitos e saques estão desabilitados até confirmar dados ao vivo.",
+      "snapshotLabel": "Em cache",
+      "partialLabel": "Dados parciais"
+    },
     "errors": {
-      "wallet_rejected": "Você rejeitou a transação na sua carteira.",
-      "validation_failed": "Requisição inválida. Verifique seus dados e tente novamente.",
-      "network_error": "Erro de rede. Verifique sua conexão e tente novamente.",
-      "backend_error": "Erro no servidor. Tente mais tarde."
+      "fetchFailed": "Falha ao carregar cofres",
+      "depositFailed": "Depósito falhou",
+      "withdrawFailed": "Saque falhou",
+      "navUnconfirmed": "Não é possível depositar ou sacar: o NAV atual não pôde ser confirmado. Exibindo dados em cache.",
+      "dismissError": "Dispensar"
+    },
+    "tx": {
+      "depositSuccess": "Depósito confirmado. TX: {txId}",
+      "withdrawSuccess": "Saque na fila para o final da época. TX: {txId}",
+      "withdrawImmediate": "Saque confirmado. TX: {txId}"
     }
   }
 }
