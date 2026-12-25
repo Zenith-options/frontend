@@ -15,7 +15,13 @@ export type RiskRating = KnownOrUnknown<"low" | "medium" | "high">;
 export type EpochPhase = KnownOrUnknown<"deposit" | "active" | "settlement">;
 export type EpochOutcome = KnownOrUnknown<"expired_worthless" | "exercised" | "active">;
 
-/** Summary shown on the vault listing. */
+/**
+ * Summary shown on the vault listing.
+ *
+ * Optionality below mirrors the runtime checks in `validate.ts`, which is the
+ * source of truth: every field here is required by the validator, so none is
+ * marked optional even where the backend may omit it on the wire.
+ */
 export interface VaultSummary {
   id: string;
   name: string;
@@ -35,7 +41,7 @@ export interface VaultSummary {
   description: string;
 }
 
-/** One historical epoch record. */
+/** One historical epoch record. All fields are required by the validator. */
 export interface EpochRecord {
   epochNumber: number;
   /** ISO timestamp. */
@@ -53,7 +59,7 @@ export interface EpochRecord {
   pnlPct: number;
 }
 
-/** The caller's position in a vault. */
+/** The caller's position in a vault. All fields are required by the validator. */
 export interface UserVaultPosition {
   shares: number;
   /** Current USD value per share. */
@@ -69,7 +75,7 @@ export interface FeeStructure {
   performancePct: number;
 }
 
-/** Full detail for a single vault. */
+/** Full detail for a single vault. All fields are required by the validator. */
 export interface VaultDetail extends VaultSummary {
   currentEpoch: number;
   currentPhase: EpochPhase;
