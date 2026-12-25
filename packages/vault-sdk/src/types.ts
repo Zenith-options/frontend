@@ -15,99 +15,83 @@ export type RiskRating = KnownOrUnknown<"low" | "medium" | "high">;
 export type EpochPhase = KnownOrUnknown<"deposit" | "active" | "settlement">;
 export type EpochOutcome = KnownOrUnknown<"expired_worthless" | "exercised" | "active">;
 
-/**
- * Summary shown on the vault listing.
- *
- * Optionality below mirrors the runtime checks in `validate.ts`, which is the
- * source of truth: every field here is required by the validator, so none is
- * marked optional even where the backend may omit it on the wire.
- */
+/** Summary shown on the vault listing. */
 export interface VaultSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly underlying: string;
-  readonly strategy: VaultStrategy;
+  id: string;
+  name: string;
+  underlying: string;
+  strategy: VaultStrategy;
   /** Trailing 12-month APY estimate (0–1, e.g. 0.18 = 18%). */
-  readonly apy: number;
-  readonly apyMethodology: string;
+  apy: number;
+  apyMethodology: string;
   /** Total value locked in USD. */
-  readonly tvl: number;
+  tvl: number;
   /** Maximum TVL before the vault is full. */
-  readonly capacity: number;
-  readonly currentStrike: number;
+  capacity: number;
+  currentStrike: number;
   /** ISO date. */
-  readonly currentExpiry: string;
-  readonly riskRating: RiskRating;
-  readonly description: string;
+  currentExpiry: string;
+  riskRating: RiskRating;
+  description: string;
 }
 
-/** One historical epoch record. All fields are required by the validator. */
+/** One historical epoch record. */
 export interface EpochRecord {
-  readonly epochNumber: number;
+  epochNumber: number;
   /** ISO timestamp. */
-  readonly depositStart: string;
+  depositStart: string;
   /** ISO timestamp. */
-  readonly activeStart: string;
+  activeStart: string;
   /** ISO timestamp. */
-  readonly settlementDate: string;
-  readonly strike: number;
-  readonly expiryDays: number;
+  settlementDate: string;
+  strike: number;
+  expiryDays: number;
   /** Per share, in USD. */
-  readonly premiumCollected: number;
-  readonly outcome: EpochOutcome;
+  premiumCollected: number;
+  outcome: EpochOutcome;
   /** Epoch return; positive means profit for depositors. */
-  readonly pnlPct: number;
+  pnlPct: number;
 }
 
-/** The caller's position in a vault. All fields are required by the validator. */
+/** The caller's position in a vault. */
 export interface UserVaultPosition {
-  readonly shares: number;
+  shares: number;
   /** Current USD value per share. */
-  readonly shareValue: number;
-  readonly totalValue: number;
-  readonly accruedPremium: number;
+  shareValue: number;
+  totalValue: number;
+  accruedPremium: number;
   /** Shares queued for withdrawal at epoch end. */
-  readonly pendingWithdrawal: number;
+  pendingWithdrawal: number;
 }
 
 export interface FeeStructure {
-  readonly managementPct: number;
-  readonly performancePct: number;
+  managementPct: number;
+  performancePct: number;
 }
 
-/** Full detail for a single vault. All fields are required by the validator. */
+/** Full detail for a single vault. */
 export interface VaultDetail extends VaultSummary {
-  readonly currentEpoch: number;
-  readonly currentPhase: EpochPhase;
+  currentEpoch: number;
+  currentPhase: EpochPhase;
   /** ISO timestamp when the current phase ends. */
-  readonly phaseEndsAt: string;
+  phaseEndsAt: string;
   /** Current NAV per share in USD. */
-  readonly sharePrice: number;
-  readonly totalShares: number;
-  readonly feeStructure: FeeStructure;
-  readonly payoffExplanation: string;
-  readonly historicalEpochs: readonly EpochRecord[];
-  readonly userPosition: UserVaultPosition | null;
+  sharePrice: number;
+  totalShares: number;
+  feeStructure: FeeStructure;
+  payoffExplanation: string;
+  historicalEpochs: EpochRecord[];
+  userPosition: UserVaultPosition | null;
 }
 
 /** Response to `POST /api/v1/vaults/{id}/deposit`. */
 export interface DepositResult {
-  readonly tx_id: string;
+  tx_id: string;
 }
 
 /** Response to `POST /api/v1/vaults/{id}/withdraw`. */
 export interface WithdrawResult {
-  readonly tx_id: string;
+  tx_id: string;
   /** True when the shares are queued for the next epoch end. */
-  readonly queued: boolean;
-}
-
-/** Options accepted by the vault SDK client constructor. */
-export interface VaultClientOptions {
-  /**
-   * Per-request timeout in milliseconds. Each request is aborted via
-   * `AbortSignal.timeout` once this elapses, and the abort is surfaced as a
-   * `VaultSdkError`. Defaults to `DEFAULT_VAULT_TIMEOUT_MS` (10_000 ms).
-   */
-  timeoutMs?: number;
+  queued: boolean;
 }

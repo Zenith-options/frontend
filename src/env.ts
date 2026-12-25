@@ -1,18 +1,7 @@
-/**
- * Typed environment access for the app.
- *
- * `src/env-schema.cjs` is the authoritative source of truth for which
- * environment variables exist and how they are validated. Every variable
- * declared there must be passed through `parseEnv` below, and any variable
- * added here must also be added to `src/env-schema.cjs` (and vice versa).
- * Keep the two lists in sync — see issue #590.
- */
 import { parseEnv } from "./env-schema.cjs";
 
 const parsed = parseEnv({
   NODE_ENV: process.env.NODE_ENV,
-  NEXT_PUBLIC_VAULT_LIVE_DATA: process.env.NEXT_PUBLIC_VAULT_LIVE_DATA,
-  NEXT_PUBLIC_VAULT_NAV_STALE_MS: process.env.NEXT_PUBLIC_VAULT_NAV_STALE_MS,
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL,
   NEXT_PUBLIC_STELLAR_NETWORK: process.env.NEXT_PUBLIC_STELLAR_NETWORK,

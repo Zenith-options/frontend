@@ -16,9 +16,7 @@ export default function OptionsPage() {
       <main id="options-main" tabIndex={-1} style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         {/* shortcut: chain data hook (useOptionChain.ts) is empty upstream, so the chain renders headers only until it lands. */}
         <ViewTabs viewTab={viewTab} setViewTab={setViewTab} sym="XLM" expiryLabel="—" strikes={0} />
-        <div id="options-view-panel" role="tabpanel" aria-labelledby={`view-tab-${viewTab}`}>
-          {viewTab === "chain" && <ChainTable chain={[]} chainLoading={false} setTrade={setTrade} />}
-        </div>
+        {viewTab === "chain" && <ChainTable chain={[]} chainLoading={false} setTrade={setTrade} />}
       </main>
     </>
   );

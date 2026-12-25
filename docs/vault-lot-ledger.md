@@ -67,25 +67,21 @@ displays for that account and timestamp, so the two figures match.
 The header row is the schema. Column names and order are stable within a
 `schema_version`.
 
-| Column               | Type   | Description                                          |
-| -------------------- | ------ | ---------------------------------------------------- |
-| `schema_version`     | int    | Export schema version (currently `1`)                |
-| `seq`                | int    | Event sequence within the ledger                     |
-| `lot_id`             | string | Stable lot identifier (position id); unique per depositor per vault |
-| `event_kind`         | string | `deposit`, `transfer_in`, `redemption`, `transfer_out` |
-| `ledger`             | int    | Ledger sequence of the event                         |
-| `ledger_at`          | string | Ledger close time (ISO 8601, UTC)                    |
-| `vault_id`           | string | Vault identifier                                     |
-| `epoch`              | int    | Epoch number in which the event occurred             |
-| `shares`             | number | Shares acquired or relieved in this event            |
-| `remaining_shares`   | number | Shares remaining in the lot after this event         |
-| `amount_usd`         | number | See the events table                                 |
-| `fees_usd`           | number | Fees that reduce proceeds                            |
-| `penalty_shares`     | number | Shares burned as an early-exit penalty (`0` for normal events) |
-| `nav_per_share`      | number | NAV per share used for the event                     |
-| `cost_basis_usd`     | number | Cost basis of the shares involved                    |
-| `realized_pnl_usd`   | number | Realized PnL (`0` for opening events)                |
-| `lot_method`         | string | Lot-relief method (currently `fifo`)                 |
+| Column             | Type   | Description                              |
+| ------------------ | ------ | ---------------------------------------- |
+| `schema_version`   | int    | Export schema version (currently `1`)    |
+| `seq`              | int    | Event sequence within the ledger         |
+| `event_kind`       | string | `deposit`, `transfer_in`, `redemption`, `transfer_out` |
+| `ledger`           | int    | Ledger sequence of the event             |
+| `ledger_at`        | string | Ledger close time (ISO 8601, UTC)        |
+| `vault_id`         | string | Vault identifier                         |
+| `shares`           | number | Shares acquired or relieved              |
+| `amount_usd`       | number | See the events table                     |
+| `fees_usd`         | number | Fees that reduce proceeds                |
+| `nav_per_share`    | number | NAV per share used for the event         |
+| `cost_basis_usd`   | number | Cost basis of the shares involved        |
+| `realized_pnl_usd` | number | Realized PnL (`0` for opening events)    |
+| `lot_method`       | string | Lot-relief method (currently `fifo`)     |
 
 ### JSON shape
 
@@ -97,17 +93,13 @@ The header row is the schema. Column names and order are stable within a
   "rows": [
     {
       "seq": 1,
-      "lotId": "pos-abc123",
       "kind": "deposit",
       "ledger": 123456,
       "ledgerAt": "2026-09-01T12:00:00Z",
       "vaultId": "xlm-cc-v1",
-      "epoch": 47,
       "shares": 100,
-      "remainingShares": 100,
       "amountUsd": 100,
       "feesUsd": 0,
-      "penaltyShares": 0,
       "navPerShare": 1,
       "costBasisUsd": 100,
       "realizedPnlUsd": 0,

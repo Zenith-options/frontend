@@ -1,6 +1,7 @@
-export { createVaultClient } from "./client";
-export type { VaultClient, VaultClientOptions, VaultTransport, VaultTransportRequest, VaultTransportResponse } from "./client";
-export { VaultSdkError, isVaultSdkError } from "./errors";
+export { createVaultClient, VaultClient, DEFAULT_VAULT_TIMEOUT_MS } from "./client";
+export type { VaultClientOptions, VaultTransport, VaultTransportRequest, VaultTransportResponse } from "./client";
+export { VaultSdkError, isVaultSdkError, timeoutError } from "./errors";
+export { assertAmountPrecision } from "./validate";
 export type { VaultErrorKind, VaultErrorOptions } from "./errors";
 export type {
   DepositResult,

@@ -13,45 +13,6 @@ export const dynamic = "force-dynamic";
 
 const RUNTIME_CONFIG_URL = process.env.RUNTIME_CONFIG_URL ?? null;
 
-// Allowlist of keys the client actually reads from this endpoint.
-// Anything else (internal/deployment keys) must never be serialised to the browser.
-const ALLOWED_KEYS = ["apiUrl", "rpcUrl", "network", "contractId"] as const;
-
-type RuntimeConfigResponse = Record<(typeof ALLOWED_KEYS)[number], string>;
-
-function pickAllowedKeys(source: unknown): Partial<RuntimeConfigResponse> {
-  const result: Partial<RuntimeConfigResponse> = {};
-  if (!source || typeof source !== "object") {
-    return result;
-  }
-  const record = source as Record<string, unknown>;
-  for (const key of ALLOWED_KEYS) {
-    const value = record[key];
-    if (typeof value === "string") {
-      result[key] = value;
-    }
-  }
-  return result;
-}
-
-/**
- * Response contract for GET /api/runtime-config.
- *
- * Keys:
- * - apiUrl     (public)   Base URL of the backend API, consumed by the browser.
- * - rpcUrl     (public)   Stellar/Soroban RPC endpoint, consumed by the browser.
- * - network    (public)   Stellar network name (e.g. "testnet"), consumed by the browser.
- * - contractId (public)   Deployed contract identifier, consumed by the browser.
- *
- * All keys are browser-facing (NEXT_PUBLIC_* equivalents). Any key added here
- * must also be wired up in src/env.ts.
- */
-export interface RuntimeConfig {
-  apiUrl: string;
-  rpcUrl: string;
-  network: string;
-  contractId: string;
-
 export async function GET(): Promise<Response> {
   if (RUNTIME_CONFIG_URL) {
     let res: Response;
@@ -84,20 +45,19 @@ export async function GET(): Promise<Response> {
       );
     }
 
-    return Response.json(pickAllowedKeys(data), {
+    return Response.json(data, {
       headers: { "cache-control": "no-store" },
     });
   }
 
   // No upstream — read directly from process.env.
   // Keys are aligned with what src/env.ts and the client components consume.
-const config: RuntimeConfig = {
-    apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081",
-    rpcUrl: process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org",
-    network: process.env.NEXT_PUBLIC_STELLAR_NETWORK ?? process.env.NEXT_PUBLIC_NETWORK ?? "testnet",
-    contractId: process.env.NEXT_PUBLIC_CONTRACT_ID ?? "",
-  };
-  return Response.json(pickAllowedKeys(config), {
-    headers: { "cache-control": "no-store" },
-  });
+  return Response.json(
+    {
+      apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081",
+      rpcUrl: process.env.NEXT_PUBLIC_RPC_URL ?? "https://soroban-testnet.stellar.org",
+      network: process.env.NEXT_PUBLIC_STELLAR_NETWORK ?? process.env.NEXT_PUBLIC_NETWORK ?? "testnet",
+    },
+    { headers: { "cache-control": "no-store" } }
+  );
 }

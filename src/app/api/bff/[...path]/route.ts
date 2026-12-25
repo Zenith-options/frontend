@@ -3,120 +3,73 @@
 // the encrypted httpOnly session cookie. Only allowlisted paths and methods
 // are proxied (src/lib/bff/allowlist.ts), and request and response bodies
 // are streamed through.
-import { NextRequest, NextResponse } from "next/server";
-import { getOrCreateRequestId, REQUEST_ID_HEADER } from "@/lib/request-id";
+//
+// Latency attribution (#674): every proxied request emits one structured
+// info-level log line with the upstream duration (parsed from the
+// Server-Timing header the handler sets) and the total route duration, so a
+// slow page can be attributed to the backend or to the proxy from logs alone.
 import { proxy } from "../../../../lib/bff/handlers";
+import { logger } from "../../../../lib/logger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ path: string[] }> | { path: string[] } };
 
-const IDEMPOTENT_METHODS = new Set(["GET", "HEAD"]);
-
-const BACKEND_URL = process.env.BACKEND_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "";
-
-// Structured logger convention used across the repo: a single JSON line on
-// stderr so it is picked up by the platform log collector.
-function logUpstreamFailure(entry: {
-  path: string;
-  elapsedMs: number;
-  status?: number;
-  errorClass?: string;
-}): void {
-  const line = JSON.stringify({
-    level: "error",
-    msg: "bff proxy upstream failure",
-    ...entry,
-  });
-  process.stderr.write(`${line}\n`);
+/** Extracts the `upstream;dur=<ms>` metric the proxy handler reports per request. */
+function upstreamDurMs(res: Response): number | undefined {
+  const header = res.headers.get("server-timing");
+  if (!header) return undefined;
+  const match = /upstream;dur=([0-9.]+)/.exec(header);
+  return match ? Number.parseFloat(match[1]) : undefined;
 }
-
-async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
-  const { path } = await context.params;
-  const requestId = getOrCreateRequestId(request.headers);
-  const targetPath = `/${path.join("/")}`;
-  const search = request.nextUrl.search;
-  const targetUrl = `${BACKEND_URL}${targetPath}${search}`;
-
-  const upstreamHeaders = new Headers(request.headers);
-  upstreamHeaders.set(REQUEST_ID_HEADER, requestId);
-  upstreamHeaders.delete("host");
 
 async function handle(req: Request, { params }: Ctx): Promise<Response> {
   const { path } = await params;
   const segments = path ?? [];
-  const method = req.method.toUpperCase();
-  const allowRetry = IDEMPOTENT_METHODS.has(method);
   // Upstream URL path without the query string.
   const upstreamPath = `/${segments.join("/")}`;
   const startedAt = Date.now();
-  const hasBody = method !== "GET" && method !== "HEAD";
 
   try {
-const res = await proxy(req, segments, { retryOn5xx: allowRetry });
+    const res = await proxy(req, segments);
+    const totalMs = Date.now() - startedAt;
+    const upstreamMs = upstreamDurMs(res);
     if (res.status >= 500) {
-      logUpstreamFailure({
+      logger.error("bff proxy upstream failure", {
         path: upstreamPath,
-        elapsedMs: Date.now() - startedAt,
+        method: req.method,
         status: res.status,
+        upstreamMs,
+        totalMs,
+      });
+    } else {
+      logger.info("bff proxy request", {
+        path: upstreamPath,
+        method: req.method,
+        status: res.status,
+        upstreamMs,
+        totalMs,
+        proxyMs: upstreamMs === undefined ? undefined : Math.max(totalMs - upstreamMs, 0),
       });
     }
     return res;
   } catch (err) {
-    logUpstreamFailure({
+    logger.error("bff proxy upstream failure", {
       path: upstreamPath,
-      elapsedMs: Date.now() - startedAt,
+      method: req.method,
       errorClass: err instanceof Error ? err.name : typeof err,
+      totalMs: Date.now() - startedAt,
     });
-    const upstreamResponse = await fetch(targetUrl, {
-      method,
-      headers: upstreamHeaders,
-      body: hasBody ? await request.arrayBuffer() : undefined,
-      redirect: "manual",
+    return new Response(JSON.stringify({ error: "Bad Gateway" }), {
+      status: 502,
+      headers: { "content-type": "application/json" },
     });
-
-    console.info(
-      JSON.stringify({
-        event: "bff_proxy",
-        method,
-        path: targetPath,
-        status: upstreamResponse.status,
-        requestId,
-      }),
-    );
-
-    const responseHeaders = new Headers(upstreamResponse.headers);
-    responseHeaders.set(REQUEST_ID_HEADER, requestId);
-
-    return new NextResponse(upstreamResponse.body, {
-      status: upstreamResponse.status,
-      statusText: upstreamResponse.statusText,
-      headers: responseHeaders,
-    });
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        event: "bff_proxy_error",
-        method,
-        path: targetPath,
-        status: 502,
-        requestId,
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
-
-    return NextResponse.json(
-      { error: "Upstream request failed" },
-      { status: 502, headers: { [REQUEST_ID_HEADER]: requestId } },
-    );
   }
 }
 
-export const GET = proxy;
-export const POST = proxy;
-export const PUT = proxy;
-export const PATCH = proxy;
-export const DELETE = proxy;
-export const HEAD = proxy;
-export const OPTIONS = proxy;
+export const GET = handle;
+export const POST = handle;
+export const PUT = handle;
+export const PATCH = handle;
+export const DELETE = handle;

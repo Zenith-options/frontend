@@ -1,17 +1,8 @@
 import * as Sentry from "@sentry/nextjs";
 import { scrubEvent } from "./src/lib/scrubber";
 
-const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
-
-if (!dsn && process.env.NODE_ENV === "production") {
-  console.warn(
-    "[sentry] NEXT_PUBLIC_SENTRY_DSN is not set — client-side error reporting is disabled in production. " +
-      "Set NEXT_PUBLIC_SENTRY_DSN to enable Sentry."
-  );
-}
-
 Sentry.init({
-  dsn,
+  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
   // Tie each event to the git SHA so release health and regressions are
   // tracked per deployment.

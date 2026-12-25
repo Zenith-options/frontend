@@ -84,12 +84,6 @@ Run the [backend](https://github.com/Zenith-options/backend) alongside it
 alerts/live spot to actually load — without it, only the home page's local
 preview chain and the options chain's client-side BS fallback will render.
 
-In development, `npm run dev` probes the configured backend once at startup
-and logs a single warning naming the backend URL and port when it is not
-reachable (e.g. `http://localhost:8081`). The warning is a hint only — it
-never blocks startup and is not emitted in production builds. Start the
-backend on port 8081 and the warning goes away.
-
 ```bash
 npm run build   # production build
 npm run lint     # next lint
@@ -261,8 +255,6 @@ Pages live under `src/app/[locale]/`. English is served unprefixed and
 Spanish and Portuguese at `/es/…` and `/pt/…`. See [docs/i18n.md](docs/i18n.md).
 Security headers and CSP: [docs/security-headers.md](docs/security-headers.md).
 Clear-signing: [docs/clear-signing.md](docs/clear-signing.md).
-Next.js configuration lives in a single file, `next.config.js` (headers, rewrites,
-and build settings); edit that file for any config change.
 
 ## Keyboard shortcuts
 
@@ -807,6 +799,3 @@ numeric strings are coerced. `npm run api:check` validates the fixtures in
 
 <!-- handsoff-issue-280 -->
 - #280: Implement a Shared NAV/Share-Price Math Library With Differential Conformance Tests
-
-<!-- handsoff-issue-660 -->
-- #660: Vault detail page loads the full vault list to render one sidebar entry

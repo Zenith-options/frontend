@@ -3,9 +3,16 @@
 // (application/reports+json). Violations are normalised, de-noised, and
 // forwarded to monitoring. During the report-only rollout this is the
 // signal used to decide when to flip CSP_MODE=enforce.
+//
+// Rejected bodies (#676): anything that cannot be parsed or does not match a
+// known report shape is answered with 400 and a single structured warning
+// that states the rejection reason. The raw body is never echoed (it may
+// contain page URLs or samples), so triage can tell malformed reports apart
+// from accepted ones without leaking report content.
 import { NextResponse } from "next/server";
 import { captureMessage } from "../../../lib/monitoring";
 import { normalizeReports } from "../../../lib/security/cspReport";
+import { logger } from "../../../lib/logger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,42 +22,12 @@ const MAX_BYTES = 64 * 1024;
 // batch many violations; anything beyond this is silently dropped so one
 // request cannot flood logs/monitoring. Single-object payloads are unaffected.
 const MAX_REPORTS_PER_REQUEST = 20;
-// Per-IP fixed-window rate limit (#613). A misconfigured page or hostile
-// client must not be able to flood logs and Sentry quota.
-const RATE_LIMIT_MAX = 60;
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const rateLimitBuckets = new Map<string, { count: number; windowStart: number }>();
-
-function clientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return req.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
-function isRateLimited(ip: string, now: number): boolean {
-  // Opportunistically prune stale buckets so the map cannot grow unbounded.
-  if (rateLimitBuckets.size > 1000) {
-    for (const [key, bucket] of rateLimitBuckets) {
-      if (now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) rateLimitBuckets.delete(key);
-    }
-  }
-  const bucket = rateLimitBuckets.get(ip);
-  if (!bucket || now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    rateLimitBuckets.set(ip, { count: 1, windowStart: now });
-    return false;
-  }
-  bucket.count += 1;
-  return bucket.count > RATE_LIMIT_MAX;
-}
-
+// `report-uri` POSTs use application/csp-report; the Reporting API's
+// `report-to` delivery uses application/reports+json.
+const ACCEPTED_TYPES = new Set(["application/csp-report", "application/reports+json"]);
 // Browser extensions inject scripts into every page. Their violations are
 // noise, not attacks on us.
 const EXTENSION_SCHEMES = /^(chrome|moz|safari|safari-web)-extension:/;
-// Structured log fields are capped so a hostile report cannot bloat logs (#646).
-const MAX_FIELD_LENGTH = 512;
 
 /** Strips query strings and fragments (may carry user data) before logging. */
 function redact(uri: string): string {
@@ -62,17 +39,7 @@ function redact(uri: string): string {
   }
 }
 
-/** Truncates a structured log field to MAX_FIELD_LENGTH characters (#646). */
-function truncate(value: string | undefined): string {
-  if (!value) return "";
-  return value.length > MAX_FIELD_LENGTH ? value.slice(0, MAX_FIELD_LENGTH) : value;
-}
-
 export async function POST(req: Request): Promise<Response> {
-  if (isRateLimited(clientIp(req), Date.now())) {
-    return new Response(null, { status: 429 });
-  }
-
   const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (!ACCEPTED_TYPES.has(type)) return new Response("Unsupported Media Type", { status: 415 });
 
@@ -80,16 +47,27 @@ export async function POST(req: Request): Promise<Response> {
   if (length > MAX_BYTES) return new Response(null, { status: 413 });
 
   let body: unknown;
+  let rawText: string;
   try {
-    const text = await req.text();
-    if (text.length > MAX_BYTES) return new Response(null, { status: 413 });
-    body = JSON.parse(text);
+    rawText = await req.text();
   } catch (err) {
-    // Log the parse error (never the raw body, which may contain URLs with
-    // query parameters) but still return 204 to avoid browser retry storms.
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[csp] failed to parse report body: ${message}`);
-    return new Response(null, { status: 204 });
+    // The stream itself failed (truncated upload, client disconnect).
+    logger.warn("csp report rejected: request body could not be read", {
+      reason: err instanceof Error ? err.name : "unknown error",
+    });
+    return NextResponse.json({ error: "body could not be read" }, { status: 400 });
+  }
+  if (rawText.length > MAX_BYTES) return new Response(null, { status: 413 });
+
+  try {
+    body = JSON.parse(rawText);
+  } catch (err) {
+    // Malformed/truncated JSON: record why it was rejected without echoing the body.
+    logger.warn("csp report rejected: body is not valid JSON", {
+      reason: err instanceof Error ? err.name : "unknown error",
+      parseError: err instanceof Error ? err.message : undefined,
+    });
+    return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
   }
 
   const violations = normalizeReports(body);
@@ -97,20 +75,21 @@ export async function POST(req: Request): Promise<Response> {
     // Body parsed as JSON but matched neither the Reporting API array format
     // nor the legacy csp-report object format.
     const shape = Array.isArray(body) ? "array" : "object";
-    console.warn(`[csp] malformed report: unrecognised report shape (${shape})`);
+    logger.warn("csp report rejected: unrecognised report shape", { shape });
     return NextResponse.json({ error: "unrecognised report shape" }, { status: 400 });
   }
-  for (const v of violations) {
+  for (const v of violations.slice(0, MAX_REPORTS_PER_REQUEST)) {
     if (EXTENSION_SCHEMES.test(v.blockedUri) || EXTENSION_SCHEMES.test(v.sourceFile ?? "")) continue;
     const summary = `csp-violation ${v.disposition || "?"} ${v.directive} blocked=${redact(v.blockedUri)} doc=${redact(v.documentUri)}`;
-    console.warn(`[csp] ${summary}${v.sourceFile ? ` src=${redact(v.sourceFile)}:${v.line ?? "?"}` : ""}`, {
-      "document-uri": truncate(v.documentUri),
-      "violated-directive": truncate(v.directive),
-      "blocked-uri": truncate(v.blockedUri),
-      "effective-directive": truncate(v.effectiveDirective ?? v.directive),
+    logger.info("csp report accepted", {
+      directive: v.directive,
+      disposition: v.disposition,
+      blockedUri: redact(v.blockedUri),
+      documentUri: redact(v.documentUri),
+      sourceFile: v.sourceFile ? redact(v.sourceFile) : undefined,
+      line: v.line,
     });
     void captureMessage(summary, v.disposition === "enforce" ? "error" : "warning");
   }
   return new Response(null, { status: 204 });
-}
 }

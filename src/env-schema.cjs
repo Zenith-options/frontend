@@ -1,15 +1,3 @@
-/**
- * AUTHORITATIVE SOURCE OF TRUTH for the environment variable list and its
- * validation rules.
- *
- * This file is plain CommonJS so it can be loaded both by the Next.js config
- * (before any TypeScript transpilation) and by the app at runtime.
- *
- * `src/env.ts` is a thin typed wrapper around this schema: it must pass every
- * variable declared here through `parseEnv` and must not declare variables
- * that are absent from this file. When adding or removing an environment
- * variable, change this file first, then update `src/env.ts` to match.
- */
 const { z } = require("zod");
 
 const STELLAR_STRKEY_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -47,32 +35,9 @@ function isContractStrkey(value) {
   return decoded[33] === (checksum & 0xff) && decoded[34] === (checksum >>> 8);
 }
 
-function isHttpUrl(value) {
-  if (typeof value !== "string" || value.trim() === "") return false;
-  try {
-    const parsed = new URL(value);
-    return Boolean(parsed.protocol) && Boolean(parsed.host);
-  } catch {
-    return false;
-  }
-}
-
 const contractId = z.preprocess(
   (value) => (value === "" ? undefined : value),
   z.string().refine(isContractStrkey, "must be a valid Stellar contract strkey").optional()
-);
-
-const backendUrl = z.preprocess(
-  (value) => (value === "" ? undefined : value),
-  z
-    .string()
-    .refine(
-      isHttpUrl,
-      (value) => ({
-        message: `NEXT_PUBLIC_BACKEND_URL must be a valid URL with a scheme and host (received "${value}")`,
-      })
-    )
-    .optional()
 );
 
 const serverEnvSchema = z.object({
@@ -81,7 +46,7 @@ const serverEnvSchema = z.object({
 
 const clientEnvSchema = z.object({
   NEXT_PUBLIC_API_URL: z.string().min(1).url().optional(),
-NEXT_PUBLIC_BACKEND_URL: z.string().min(1).url().optional(),
+  NEXT_PUBLIC_BACKEND_URL: z.string().min(1).url(),
   NEXT_PUBLIC_STELLAR_NETWORK: z.enum(["testnet", "mainnet"]).optional(),
   NEXT_PUBLIC_STELLAR_TESTNET_CONTRACT_ID: contractId,
   NEXT_PUBLIC_STELLAR_MAINNET_CONTRACT_ID: contractId,
@@ -115,14 +80,6 @@ NEXT_PUBLIC_BACKEND_URL: z.string().min(1).url().optional(),
 const envSchema = serverEnvSchema
   .merge(clientEnvSchema)
   .superRefine((env, context) => {
-    if (!env.NEXT_PUBLIC_BACKEND_URL) {
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["NEXT_PUBLIC_BACKEND_URL"],
-        message: "is required",
-      });
-    }
-
     if (env.NODE_ENV !== "production") return;
 
     if (!env.NEXT_PUBLIC_API_URL) {

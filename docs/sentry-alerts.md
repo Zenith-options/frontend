@@ -39,27 +39,17 @@ trading app).
 | Action | Notify PR author + `#alerts-frontend` |
 | Priority | High |
 
-### 5. Sentry tunnel upstream failures
-
-| Setting | Value |
-|---|---|
-| Condition | Warning log `sentry-tunnel upstream failure` with `status` and `envelopeSize` fields, or counter `sentry_tunnel_upstream_failures_total` increasing |
-| Action | Notify `#alerts-frontend` |
-| Priority | Medium |
-
-The tunnel route (`src/app/api/sentry-tunnel/route.ts`) logs a warning and
-increments the failure counter whenever the Sentry ingest endpoint returns a
-non-2xx response or the fetch throws.  The envelope body is never logged
-because it contains user data.  A broken tunnel therefore shows up in the
-logs and metrics instead of looking identical to a quiet one.
-
 ## DSN configuration
 
 Sentry is initialised from `sentry.server.config.ts`, `sentry.edge.config.ts`
 and `sentry.client.config.ts`.  If `SENTRY_DSN` is unset, the server and edge
-configs log a single startup warning naming the missing variable and then
-continue without throwing, so the app still boots.  A deployment that forgot
-the variable therefore shows up in the logs instead of failing silently.
+configs log a single startup line naming the missing variable and then
+continue without throwing, so the app still boots.  In production that line is
+emitted at error level (structured stderr JSON via `src/lib/logger.ts` plus a
+plain `console.error`) because a missing DSN there means server errors are not
+monitored at all; outside production it stays a single warning.  A deployment
+that forgot the variable therefore shows up in the logs instead of failing
+silently, and production log alerts can page on the error-level line.
 
 ## Release health tracking
 

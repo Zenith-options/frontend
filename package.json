@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/check-backend.mjs && next dev",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint && echo \"Reminder: CI runs npm run lint:ci (--max-warnings 0); warnings fail CI.\"",
+    "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
     "perf": "playwright test --config=playwright.perf.config.ts",

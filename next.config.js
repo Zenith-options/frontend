@@ -2,23 +2,11 @@
 const createNextIntlPlugin = require("next-intl/plugin");
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
-// @next/mdx: allow .md/.mdx pages alongside the standard extensions.
-const withMDX = require("@next/mdx")({
-  extension: /\.mdx?$/,
-  options: {
-    remarkPlugins: [],
-    rehypePlugins: [],
-  },
-});
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
   swcMinify: true,
-
-  // Support MDX/Markdown pages in addition to the default extensions.
-  pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
 
   // Don't advertise the framework.
   poweredByHeader: false,
@@ -115,44 +103,13 @@ const nextConfig = {
         ...(config.resolve.fallback ?? {}),
         "sodium-native": false,
       };
-      // Disable webpack's worker chunk loading in client builds.
-      config.output = {
-        ...(config.output ?? {}),
-        workerChunkLoading: false,
-      };
     }
     return config;
   },
 };
 
-// Dev-only backend reachability probe (#622): warn once at startup when the
-// configured backend is unreachable so newcomers see a clear hint instead of
-// an opaque BFF error on the first data fetch. Never runs in production.
-if (process.env.NODE_ENV !== "production") {
-  const backendUrl =
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:8081";
-  let port = "8081";
-  try {
-    const parsed = new URL(backendUrl);
-    port = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
-  } catch {
-    // Malformed URL — fall back to the default port in the message.
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2000);
-  fetch(backendUrl, { method: "HEAD", signal: controller.signal })
-    .catch(() => {
-      console.warn(
-        `[dev] Backend not reachable at ${backendUrl} — start the backend on port ${port}`
-      );
-    })
-    .finally(() => clearTimeout(timer));
-}
-
 // Sentry is optional: wrap only when the SDK is installed.
-let exported = withMDX(withNextIntl(nextConfig));
+let exported = withNextIntl(nextConfig);
 try {
   const { withSentryConfig } = require("@sentry/nextjs");
   exported = withSentryConfig(exported, {

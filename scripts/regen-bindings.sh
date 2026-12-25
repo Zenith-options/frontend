@@ -58,33 +58,6 @@ for arg in "$@"; do
   esac
 done
 
-# Preflight: verify every external command used by the generation path is on PATH.
-check_required_tools() {
-  local missing=0
-  local tool install_hint
-
-  for tool in stellar; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-      case "$tool" in
-        stellar)
-          install_hint="Install the stellar CLI from https://github.com/stellar/stellar-cli"
-          ;;
-        *)
-          install_hint="Install '$tool' and ensure it is on your PATH"
-          ;;
-      esac
-      echo "Error: required tool '$tool' not found on PATH. $install_hint" >&2
-      missing=1
-    fi
-  done
-
-  if [[ "$missing" -ne 0 ]]; then
-    exit 1
-  fi
-}
-
-check_required_tools
-
 NETWORK="${NETWORK:-testnet}"
 OUT_DIR="src/lib/soroban/contracts"
 

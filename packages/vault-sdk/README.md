@@ -135,19 +135,6 @@ Enum-like fields (`strategy`, `riskRating`, `currentPhase`, `outcome`) are typed
 as `KnownOrUnknown<...>`. A newer backend can send a value this version does not
 list, and the SDK passes it through unchanged. Required fields are still checked.
 
-## Type and validator parity
-
-The runtime validator in `src/validate.ts` is the single source of truth for
-which fields are required and which are optional. The TypeScript types in
-`src/types.ts` mirror those checks exactly: a field the validator requires is
-non-optional in the types, and a field the validator treats as optional is
-marked `?`. If the two ever disagree, the validator wins and the types should
-be corrected to match.
-
-A field that is genuinely optional on the wire but required by the validator
-(for example, because the backend always sends it and callers rely on it being
-present) is called out with a comment next to its type explaining the reason.
-
 ## Versioning
 
 This package follows [Semantic Versioning](https://semver.org/).
