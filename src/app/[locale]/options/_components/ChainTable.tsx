@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { useTranslations } from "next-intl";
 import { seededRandom, fmtN, fmtK } from "../../../../lib/pricing";
 import type { ChainRow, TradeState } from "./types";
 
@@ -19,16 +20,31 @@ function fmtNullable(v: number | undefined | null): string {
 interface RowProps {
   row: ChainRow;
   isAtm: boolean;
+  noQuote: string;
   setTrade: (t: TradeState) => void;
 }
 
-const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowProps) {
+const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, noQuote, setTrade }: RowProps) {
   const callPremium = row.call.premium ?? null;
   const putPremium = row.put.premium ?? null;
   const sp = callPremium != null ? Math.max(0.00001, callPremium * 0.003) : 0;
   const pSp = putPremium != null ? Math.max(0.00001, putPremium * 0.003) : 0;
   const vol = Math.round(seededRandom(row.strike * 1000) * 200 + 20);
   const oi = Math.round(seededRandom(row.strike * 1000 + 7) * 5000 + 100);
+
+  const callBid = Number.isFinite(row.call.premium) && row.call.premium > 0
+    ? fmtN(Math.max(0, row.call.premium - sp))
+    : noQuote;
+  const callAsk = Number.isFinite(row.call.premium) && row.call.premium > 0
+    ? fmtN(row.call.premium + sp)
+    : noQuote;
+  const putAsk = Number.isFinite(row.put.premium) && row.put.premium > 0
+    ? fmtN(row.put.premium + sp)
+    : noQuote;
+  const putBid = Number.isFinite(row.put.premium) && row.put.premium > 0
+    ? fmtN(Math.max(0, row.put.premium - sp))
+    : noQuote;
+
   return (
     <div
       key={row.strike}
@@ -42,14 +58,16 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         title="Click to write (sell)"
         onClick={() => setTrade({ row, side: "call", mode: "write" })}
       >
-        {callPremium != null ? fmtNullable(Math.max(0, callPremium - sp)) : DASH}
+{callPremium != null ? fmtNullable(Math.max(0, callPremium - sp)) : DASH}
+        {callBid}
       </div>
       <div
         className="cc tradeable call"
         title="Click to buy"
         onClick={() => setTrade({ row, side: "call", mode: "buy" })}
       >
-        {callPremium != null ? fmtNullable(callPremium + sp) : DASH}
+{callPremium != null ? fmtNullable(callPremium + sp) : DASH}
+        {callAsk}
       </div>
       <div className="cc brand">{row.call.iv != null ? (row.call.iv * 100).toFixed(1) : DASH}</div>
       <div className={`strike-cell${isAtm ? " atm" : ""}`}>
@@ -62,14 +80,16 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         title="Click to buy"
         onClick={() => setTrade({ row, side: "put", mode: "buy" })}
       >
-        {putPremium != null ? fmtNullable(putPremium + pSp) : DASH}
+{putPremium != null ? fmtNullable(putPremium + pSp) : DASH}
+        {putAsk}
       </div>
       <div
         className="cc tradeable put"
         title="Click to write (sell)"
         onClick={() => setTrade({ row, side: "put", mode: "write" })}
       >
-        {putPremium != null ? fmtNullable(Math.max(0, putPremium - pSp)) : DASH}
+{putPremium != null ? fmtNullable(Math.max(0, putPremium - pSp)) : DASH}
+        {putBid}
       </div>
       <div className="cc">{oi.toLocaleString()}</div>
       <div className="cc">{vol}</div>
@@ -78,10 +98,12 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
 },
 // Custom comparator: skip re-render when row identity and ATM flag are unchanged.
 // setTrade is stable (useCallback in the parent) so comparing it is optional but safe.
-(prev, next) => prev.row === next.row && prev.isAtm === next.isAtm && prev.setTrade === next.setTrade);
+(prev, next) => prev.row === next.row && prev.isAtm === next.isAtm && prev.setTrade === next.setTrade && prev.noQuote === next.noQuote);
 
 // ─── Table ─────────────────────────────────────────────────────────────────────
 function ChainTableImpl({ chain, chainLoading, setTrade }: Props) {
+  const t = useTranslations("chain");
+  const noQuote = t("noQuote");
   const atmIdx = chain.findIndex((r) => !r.itmCall);
   return (
     <div style={{ flex: 1, overflowY: "auto" }}>
@@ -120,6 +142,7 @@ function ChainTableImpl({ chain, chainLoading, setTrade }: Props) {
               key={row.strike}
               row={row}
               isAtm={i === atmIdx}
+              noQuote={noQuote}
               setTrade={setTrade}
             />
           ))}

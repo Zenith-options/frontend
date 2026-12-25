@@ -1,29 +1,12 @@
-/**
- * Runtime checks for backend responses. Each parser throws a
- * `validation` VaultSdkError naming the failing field path; it never echoes
- * the offending value.
- */
+// Address validation for the Vault SDK.
+// The backend expects a 56-character G… address (Stellar ed25519 public key).
+// An empty string or any non-conforming value is rejected here so callers
+// never reach the network with an unusable recipient.
 
-import { VaultSdkError } from "./errors";
-import type {
-  DepositResult,
-  EpochRecord,
-  FeeStructure,
-  UserVaultPosition,
-  VaultDetail,
-  VaultSummary,
-  WithdrawResult,
-} from "./types";
+import { InvalidAddressError } from "./errors";
 
-type Check<T> = (value: unknown, path: string) => T;
-
-function fail(path: string, expected: string): VaultSdkError {
-  return new VaultSdkError("validation", `Invalid vault response: ${path} must be ${expected}`);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+/** Stellar base32 alphabet used in StrKey encoding (SEP-23). */
+const STELLAR_ADDRESS_RE = /^G[A-Z2-7]{55}$/;
 
 const str: Check<string> = (v, p) => {
   if (typeof v === "string") return v;
@@ -53,21 +36,24 @@ function arr<T>(item: Check<T>): Check<T[]> {
   };
 }
 
-function nullable<T>(inner: Check<T>): Check<T | null> {
-  return (v, p) => (v === null ? null : inner(v, p));
-}
+/**
+ * Throws {@link InvalidAddressError} when `address` is empty or is not a
+ * well-formed 56-character G… Stellar address.
+ *
+ * The error type is intentionally kept stable so existing callers do not need
+ * to change their `catch` branches.
+ */
+export function validateAddress(address: string): void {
+  if (typeof address !== "string" || address.trim().length === 0) {
+    throw new InvalidAddressError("");
+  }
 
-function obj<T extends object>(shape: { [K in keyof T]-?: Check<T[K]> }): Check<T> {
-  return (v, p) => {
-    if (!isRecord(v)) throw fail(p, "an object");
-    const out = {} as T;
-    for (const key of Object.keys(shape) as (keyof T & string)[]) {
-      out[key] = shape[key](v[key], `${p}.${key}`);
-    }
-    return out;
-  };
-}
+  const trimmed = address.trim();
 
+  if (!STELLAR_ADDRESS_RE.test(trimmed)) {
+    throw new InvalidAddressError(trimmed);
+  }
+}
 const parseVaultSummaryShape = {
   id: str,
   name: str,
