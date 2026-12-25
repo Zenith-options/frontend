@@ -8,8 +8,10 @@ import { chainRowLabel } from "./types";
 interface Props{chain:ChainRow[];chainLoading:boolean;setTrade:(t:TradeState)=>void;market?:string;}
 
 // Focus ring only appears on keyboard focus; idle styling is unchanged.
+// Uses a solid 2px outline (not a box-shadow ring) so the indicator stays
+// visible against the dark surfaces and meets WCAG 2.2 focus-appearance.
 const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--brand)]";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[color:var(--brand)]";
 
 // Keyboard activation for the clickable cells (they are role="button" divs).
 const onKey = (fn: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
@@ -83,9 +85,9 @@ const ChainRowMemo = memo(function ChainRowMemo({
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
-aria-label={`${label}, call bid, write (sell)`}
-        onClick={() => setTrade({ row: makeRow(), side: "call", mode: "write" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "call", mode: "write" }); } }}
+aria-label={`${label}, call bid, write (sell) — Write call at strike ${fmtK(row.strike)}`}
+        onClick={() => setTrade({ row, side: "call", mode: "write" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "write" }); } }}
       >
 {fmtN(Math.max(0, callPremium - sp))}
       </td>
@@ -94,9 +96,9 @@ aria-label={`${label}, call bid, write (sell)`}
         role="button"
         tabIndex={0}
         title="Click to buy"
-aria-label={`${label}, call ask, buy`}
-        onClick={() => setTrade({ row: makeRow(), side: "call", mode: "buy" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "call", mode: "buy" }); } }}
+aria-label={`${label}, call ask, buy — Buy call at strike ${fmtK(row.strike)}`}
+        onClick={() => setTrade({ row, side: "call", mode: "buy" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "buy" }); } }}
       >
 {fmtN(callPremium + sp)}
       </td>
@@ -111,9 +113,9 @@ aria-label={`${label}, call ask, buy`}
         role="button"
         tabIndex={0}
         title="Click to buy"
-aria-label={`${label}, put ask, buy`}
-        onClick={() => setTrade({ row: makeRow(), side: "put", mode: "buy" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "put", mode: "buy" }); } }}
+aria-label={`${label}, put ask, buy — Buy put at strike ${fmtK(row.strike)}`}
+        onClick={() => setTrade({ row, side: "put", mode: "buy" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "buy" }); } }}
       >
 {fmtN(putPremium + sp)}
       </td>
@@ -122,9 +124,9 @@ aria-label={`${label}, put ask, buy`}
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
-aria-label={`${label}, put bid, write (sell)`}
-        onClick={() => setTrade({ row: makeRow(), side: "put", mode: "write" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "put", mode: "write" }); } }}
+aria-label={`${label}, put bid, write (sell) — Write put at strike ${fmtK(row.strike)}`}
+        onClick={() => setTrade({ row, side: "put", mode: "write" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "write" }); } }}
       >
 {fmtN(Math.max(0, putPremium - sp))}
       </td>
