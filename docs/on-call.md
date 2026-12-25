@@ -28,6 +28,9 @@ alert recomputes vault state independently.
   incident commander + comms (45 min).
 - Rota is maintained in the team calendar; the current primary is also surfaced on
   the `/api/health` response (`on_call` field) so responders can confirm ownership.
+- Dashboards: the vault SLO dashboard is an external Grafana dashboard owned by
+  the vault team (not stored in this repository); the Sentry alert rules are
+  defined in [`docs/sentry-alerts.md`](./sentry-alerts.md).
 
 ## SLOs
 
@@ -140,6 +143,30 @@ flapping on transient blips. Alerts are suppressed during a documented wind-down
 closed-epoch window (`vault_epoch_state == "closed"`), so expected behaviour does
 not page.
 
+## Alert routing
+
+Source of truth for frontend Sentry alert rules, conditions, and destinations is
+[`docs/sentry-alerts.md`](./sentry-alerts.md); this table only maps them to the
+runbooks below.
+
+| Alert | Severity | Route | Runbook |
+| --- | --- | --- | --- |
+| Trade submission error spike (`context:trade-submit` > 5 in 10 min) | `critical` | Slack `#alerts-trading` | [api-availability](#api-availability) |
+| Chain load failure rate (`chain.load` error rate > 20% over 5 min) | `warning` | Page on-call | [api-availability](#api-availability) |
+| Unhandled exceptions spike (new issues > 3 in 5 min) | `info` | Slack `#alerts-frontend` | [api-availability](#api-availability) |
+| Release regression (new issue in last release) | `warning` | PR author + Slack `#alerts-frontend` | [api-availability](#api-availability) |
+| `VaultEpochCloseStalled` / `VaultEpochCloseDelayed` | `critical` / `warning` | Page on-call | [epoch-close-stalled](#epoch-close-stalled) |
+| `VaultRedemptionQueueStalled` / `VaultRedemptionQueueBacklog` | `critical` / `warning` | Page on-call | [redemption-queue-stalled](#redemption-queue-stalled) |
+| `VaultApiAvailabilityBurn` / `VaultApiAvailabilitySlowBurn` | `critical` / `warning` | Page on-call | [api-availability](#api-availability) |
+| `VaultApiLatencyHigh` | `warning` | Page on-call | [api-latency](#api-latency) |
+| `VaultIndexerLagCritical` / `VaultIndexerLagWarning` | `critical` / `warning` | Page on-call | [indexer-lag](#indexer-lag) |
+| `VaultNavDriftCritical` / `VaultNavDriftWarning` | `critical` / `warning` | Page on-call | [nav-drift](#nav-drift) |
+
+Gone routes: the previous `#alerts-vault` and `#alerts-infra` Slack routes are
+retired — no alert definition in `docs/sentry-alerts.md` or the Prometheus rules
+above targets them. Vault and indexer alerts now page on-call directly; do not
+re-create those channels for routing.
+
 ## Runbooks
 
 ### epoch-close-stalled
@@ -154,6 +181,9 @@ not page.
 - **Mitigate**: restart the keeper; if the close tx is stuck, re-submit via the
   admin close endpoint. If the contract is unresponsive, engage the emergency
   pause (below) to prevent deposits into a stale epoch.
+- **Note**: the admin close endpoint (`POST /api/admin/close`) no longer exists
+  in `src/app/api/`; re-submit the close tx directly via the contract's `close`
+  entry point with the admin key.
 - **Escalate**: secondary after 10 min; vault owner after 30 min.
 
 ### redemption-queue-stalled
@@ -164,6 +194,8 @@ not page.
   redemptions, or a processing job failure.
 - **Verify**: `GET /api/redemptions/queue` for oldest age and count; cross-check
   `GET /api/health` indexer lag. Confirm the redemption processor is running.
+- **Note**: the redemption processor status endpoint (`GET /api/redemptions/processor`)
+  no longer exists in `src/app/api/`; check the processor logs instead.
 - **Mitigate**: resolve any underlying epoch-close stall first; restart the
   redemption processor; if backlog is due to a wind-down, confirm
   `vault_wind_down_active` and annotate the incident rather than paging further.
@@ -186,6 +218,9 @@ not page.
 - **Likely causes**: slow indexer queries, cold cache, or DB contention.
 - **Verify**: `GET /api/health` latency breakdown; check DB connection pool and
   slow-query logs.
+- **Note**: the dedicated latency breakdown endpoint (`GET /api/metrics/latency`)
+  no longer exists in `src/app/api/`; use the `http_request_duration_seconds`
+  metric instead.
 - **Mitigate**: warm caches, scale API replicas, or shed non-critical read paths.
 - **Escalate**: secondary if latency persists past 30 min.
 
@@ -208,6 +243,9 @@ not page.
   state change not yet reflected.
 - **Verify**: `GET /api/vault/nav` (reported) vs. on-chain NAV from the contract;
   check `GET /api/health` indexer lag and last reconciliation timestamp.
+- **Note**: the reconciliation status endpoint (`GET /api/reconciliation/status`)
+  no longer exists in `src/app/api/`; read the last reconciliation timestamp from
+  `GET /api/health`.
 - **Mitigate**: if drift is due to indexer lag, resolve that first; if drift is
   genuine and material, engage the emergency pause to halt deposits/withdrawals
   until reconciled, and notify the vault owner.
@@ -239,4 +277,7 @@ non-production environment and recording the result:
 Record each game-day result (alert fired, runbook followed, endpoints reachable)
 in the incident log. The runbooks' named endpoints (`/api/health`,
 `/api/epochs/current`, `/api/redemptions/queue`, `/api/vault/nav`,
-`/api/admin/pause`) are asserted to exist by the API health test suite.
+`/api/admin/pause`) are asserted to exist by the API health test suite. The
+retired endpoints noted above (`/api/admin/close`, `/api/redemptions/processor`,
+`/api/metrics/latency`, `/api/reconciliation/status`) are intentionally absent
+from `src/app/api/` and are not covered by that suite.

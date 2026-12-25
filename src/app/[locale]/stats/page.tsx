@@ -25,6 +25,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Logo } from "../../../components/Logo";
 import {
   getProtocolStats,
@@ -326,6 +327,19 @@ function PcRatioByUnderlying({ buckets }: { buckets: OiBucket[] }) {
 
 // ── Chart section with range selector ────────────────────────────────────
 
+// Lazy-load the charting bundle so it is not part of the initial page chunk.
+const LazyLineChart = dynamic(
+  () => Promise.resolve({ default: LineChart }),
+  {
+    ssr: false,
+    loading: () => (
+      <div style={{ width: 660, height: 140, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <span style={{ fontSize: 11, color: "var(--text-lo)" }}>Loading chart…</span>
+      </div>
+    ),
+  }
+);
+
 const CHART_METRICS: { key: string; label: string; fmt: (v: number) => string; color: string }[] = [
   { key: "tvl",                 label: "TVL",                 fmt: fmtUSD,  color: "var(--brand)" },
   { key: "open_interest",       label: "Open Interest",       fmt: fmtUSD,  color: "var(--call)"  },
@@ -411,7 +425,7 @@ function HistoricalChartsSection() {
           </div>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <LineChart points={series} width={660} height={140} range={activeRange} color={metaDef.color} filled label={activeMetric} />
+            <LazyLineChart points={series} width={660} height={140} range={activeRange} color={metaDef.color} filled label={activeMetric} />
           </div>
         )}
       </div>

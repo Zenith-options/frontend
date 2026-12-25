@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { use } from "react";
 import { useTranslations } from "next-intl";
 import { AppHeader } from "../../../../components/AppHeader";
@@ -24,6 +25,7 @@ import {
   fetchMyDisclosureAcknowledgements,
   hashDisclosureText,
   VaultPolicyError,
+  VaultApiError,
   VAULT_DISCLOSURE_VERSION,
   type DepositState,
   type VaultAnalytics,
@@ -76,12 +78,16 @@ function fmtDateTime(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+// Matches VaultId in docs/api/vaults-v1.openapi.yaml.
+const VAULT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
 export default function VaultDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  // Reject before any fetch so a malformed id gets a clean not-found, not an upstream error.
+  if (!VAULT_ID_PATTERN.test(id)) notFound();
   const address = useWalletStore(s => s.address);
   const token = useWalletStore(s => s.session);
   const vaultsEnabled = useFlag("vaults");
-  const address = useWalletStore(s => s.address);
   const t = useTranslations("vaults");
   const tDisclosure = useTranslations("vaultDisclosure");
   const { keyFor, complete } = useIdempotencyKey();
@@ -121,13 +127,37 @@ export default function VaultDetailPage({ params }: { params: Promise<{ id: stri
   // Eligibility check state
   const [eligibilityStatus, setEligibilityStatus] = useState<EligibilityStatus>({ state: "idle" });
 
+  // Hoisted vault fetch: runs once per vault id (and wallet/session change) at the page
+  // level so tab switches reuse the loaded record instead of refetching it.
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setVault(null);
+    setAnalytics(null);
+    setAnalyticsError(null);
+
     fetchVaultDetail(id, token, { enabled: vaultsEnabled })
-      .then(v => { setVault(v); setLoading(false); })
-      .catch(e => { setError(e.message); setLoading(false); });
+      .then(v => {
+        if (cancelled) return;
+        // A missing vault (404 / null) renders the locale-aware not-found page.
+        if (!v) { notFound(); return; }
+        setVault(v);
+        setLoading(false);
+      })
+      .catch(e => {
+        if (cancelled) return;
+        // 404 → not-found page; 5xx and network failures keep the existing error UI.
+        if (e instanceof VaultApiError && e.status === 404) { notFound(); return; }
+        setError(e.message);
+        setLoading(false);
+      });
+
     fetchVaultAnalytics(id)
-      .then(a => { setAnalytics(a); setAnalyticsError(null); })
-      .catch(e => { setAnalytics(null); setAnalyticsError(e.message); });
+      .then(a => { if (!cancelled) { setAnalytics(a); setAnalyticsError(null); } })
+      .catch(e => { if (!cancelled) { setAnalytics(null); setAnalyticsError(e.message); } });
+
+    return () => { cancelled = true; };
   }, [id, token, vaultsEnabled]);
 
   // Re-evaluate limit staleness while the page stays open.
@@ -416,6 +446,21 @@ export default function VaultDetailPage({ params }: { params: Promise<{ id: stri
                   <div style={{ fontSize: 12, color: "var(--text-mid)", lineHeight: 1.7 }}>{vault.payoffExplanation}</div>
                 </div>
 
+                {/* Active strategies — field is optional per the API schema */}
+                {(vault as unknown as { strategies?: { name: string; description: string }[] }).strategies?.length ? (
+                  <div style={{ border: "1px solid var(--border-default)", background: "var(--bg-raised)", padding: 16 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-hi)", marginBottom: 10 }}>Active Strategies</div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {(vault as unknown as { strategies: { name: string; description: string }[] }).strategies.map((s, i) => (
+                        <div key={i} style={{ padding: "8px 12px", background: "var(--bg-overlay)", border: "1px solid var(--border-subtle)" }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-hi)", marginBottom: 2 }}>{s.name}</div>
+                          <div style={{ fontSize: 11, color: "var(--text-mid)", lineHeight: 1.5 }}>{s.description}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
                 {/* Historical epochs */}
                 <div style={{ border: "1px solid var(--border-default)", background: "var(--bg-raised)" }}>
                   <div style={{ padding: "10px 16px", borderBottom: "1px solid var(--border-default)", fontSize: 11, fontWeight: 600, color: "var(--text-hi)" }}>
@@ -520,7 +565,7 @@ export default function VaultDetailPage({ params }: { params: Promise<{ id: stri
                 <VaultReferralPanel
                   walletAddress={address}
                   token={token}
-                  vaultId={id}
+                  vaultId={vault.id}
                   vaultName={vault.name}
                 />
 
@@ -528,7 +573,7 @@ export default function VaultDetailPage({ params }: { params: Promise<{ id: stri
                 <VaultCommitmentsPanel
                   walletAddress={address}
                   token={token}
-                  vaultId={id}
+                  vaultId={vault.id}
                   sharePrice={vault.sharePrice}
                   currentEpoch={vault.currentEpoch}
                 />
@@ -537,7 +582,7 @@ export default function VaultDetailPage({ params }: { params: Promise<{ id: stri
                 <VaultOperatorCallPanel
                   operatorAddress={address}
                   token={token}
-                  vaultId={id}
+                  vaultId={vault.id}
                   vaultCapacity={vault.capacity}
                   currentTvl={vault.tvl}
                 />

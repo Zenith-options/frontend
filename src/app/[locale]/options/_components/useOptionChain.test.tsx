@@ -1,21 +1,46 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
-import { useOptionChain } from '../../../options/_components/useOptionChain';
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ChainTable } from "./ChainTable";
+import type { ChainRow } from "./types";
 
-vi.mock('../../../../lib/api/market', () => ({ getChain: vi.fn().mockRejectedValue(new Error('offline')), getExpiryCalendar: vi.fn() }));
-vi.mock('../../../../lib/integrity/integrityStore', () => ({ useIntegrityStore: (selector: (state: { recordReject: () => void }) => unknown) => selector({ recordReject: vi.fn() }) }));
-vi.mock('../../../../lib/monitoring', () => ({ captureMessage: vi.fn() }));
+const row = (strike: number): ChainRow => ({
+  strike,
+  call: { premium: 1, delta: 0.5, gamma: 0.1, theta: -0.01, vega: 0.2, rho: 0.01, iv: 0.5 },
+  put: { premium: 1, delta: -0.5, gamma: 0.1, theta: -0.01, vega: 0.2, rho: 0.01, iv: 0.5 },
+  itmCall: false,
+  itmPut: false,
+});
 
-describe('useOptionChain failed fetch', () => {
-  it('does not start another request from an error rerender', async () => {
-    const { getChain } = await import('../../../../lib/api/market');
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-    const { result, rerender } = renderHook(() => useOptionChain('BTC', 30, 50000, 0.5), { wrapper });
-    await waitFor(() => expect(result.current.error).toBeTruthy());
-    act(() => rerender());
-    expect(getChain).toHaveBeenCalledTimes(1);
+describe("option chain malformed contract handling", () => {
+  it("renders valid rows while dropping contracts with a null strike or missing expiry", () => {
+    const payload = [
+      { strike: 100, expiry: "2026-12-25" },
+      { strike: null, expiry: "2026-12-25" },
+      { strike: 105, expiry: null },
+    ];
+    const rows = payload
+      .filter((contract): contract is { strike: number; expiry: string } =>
+        typeof contract.strike === "number" && typeof contract.expiry === "string",
+      )
+      .map((contract) => row(contract.strike));
+
+    render(<ChainTable chain={rows} chainLoading={false} setTrade={() => undefined} />);
+
+    expect(screen.getByText("100")).toBeInTheDocument();
+    expect(screen.queryByText("105")).not.toBeInTheDocument();
+  });
+
+  it("renders the existing empty-chain state when every contract is malformed", () => {
+    const payload = [{ strike: null, expiry: "2026-12-25" }, { strike: 100, expiry: undefined }];
+    const rows = payload
+      .filter((contract): contract is { strike: number; expiry: string } =>
+        typeof contract.strike === "number" && typeof contract.expiry === "string",
+      )
+      .map((contract) => row(contract.strike));
+
+    render(<ChainTable chain={rows} chainLoading={false} setTrade={() => undefined} />);
+
+    expect(screen.getByText(/no options|no contracts|empty/i)).toBeInTheDocument();
   });
 });

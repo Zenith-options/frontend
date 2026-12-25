@@ -1,22 +1,33 @@
-// Address validation for the Vault SDK.
-// The backend expects a 56-character G… address (Stellar ed25519 public key).
-// An empty string or any non-conforming value is rejected here so callers
-// never reach the network with an unusable recipient.
+/**
+ * Runtime checks for backend responses. Each parser throws a
+ * `validation` VaultSdkError naming the failing field path; it never echoes
+ * the offending value.
+ */
 
-import { InvalidAddressError } from "./errors";
+import { VaultSdkError } from "./errors";
+import type {
+  DepositResult,
+  EpochRecord,
+  FeeStructure,
+  UserVaultPosition,
+  VaultDetail,
+  VaultSummary,
+  WithdrawResult,
+} from "./types";
 
-/** Stellar base32 alphabet used in StrKey encoding (SEP-23). */
-const STELLAR_ADDRESS_RE = /^G[A-Z2-7]{55}$/;
+type Check<T> = (value: unknown, path: string) => T;
+
+function fail(path: string, expected: string): VaultSdkError {
+  return new VaultSdkError("validation", `Invalid vault response: ${path} must be ${expected}`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 const str: Check<string> = (v, p) => {
   if (typeof v === "string") return v;
   throw fail(p, "a string");
-};
-
-const nonEmptyStr: Check<string> = (v, p) => {
-  const s = str(v, p);
-  if (s.length === 0) throw fail(p, "a non-empty string");
-  return s;
 };
 
 const num: Check<number> = (v, p) => {
@@ -36,24 +47,21 @@ function arr<T>(item: Check<T>): Check<T[]> {
   };
 }
 
-/**
- * Throws {@link InvalidAddressError} when `address` is empty or is not a
- * well-formed 56-character G… Stellar address.
- *
- * The error type is intentionally kept stable so existing callers do not need
- * to change their `catch` branches.
- */
-export function validateAddress(address: string): void {
-  if (typeof address !== "string" || address.trim().length === 0) {
-    throw new InvalidAddressError("");
-  }
-
-  const trimmed = address.trim();
-
-  if (!STELLAR_ADDRESS_RE.test(trimmed)) {
-    throw new InvalidAddressError(trimmed);
-  }
+function nullable<T>(inner: Check<T>): Check<T | null> {
+  return (v, p) => (v === null ? null : inner(v, p));
 }
+
+function obj<T extends object>(shape: { [K in keyof T]-?: Check<T[K]> }): Check<T> {
+  return (v, p) => {
+    if (!isRecord(v)) throw fail(p, "an object");
+    const out = {} as T;
+    for (const key of Object.keys(shape) as (keyof T & string)[]) {
+      out[key] = shape[key](v[key], `${p}.${key}`);
+    }
+    return out;
+  };
+}
+
 const parseVaultSummaryShape = {
   id: str,
   name: str,
@@ -106,6 +114,30 @@ export const parseVaultDetail = obj<VaultDetail>({
 
 export const parseVaultSummaries = arr(parseVaultSummary);
 
-export const parseDepositResult = obj<DepositResult>({ tx_id: nonEmptyStr });
+export const parseDepositResult = obj<DepositResult>({ tx_id: str });
 
-export const parseWithdrawResult = obj<WithdrawResult>({ tx_id: nonEmptyStr, queued: bool });
+export const parseWithdrawResult = obj<WithdrawResult>({ tx_id: str, queued: bool });
+
+/** Stellar assets carry at most 7 fractional digits. */
+const MAX_FRACTIONAL_DIGITS = 7;
+
+/**
+ * Rejects amounts with more fractional digits than a Stellar asset supports.
+ * Throws a `validation` VaultSdkError naming the offending value.
+ */
+export function assertAmountPrecision(value: number, name = "amount"): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new VaultSdkError("validation", `${name} must be a finite number, received ${String(value)}`);
+  }
+  if (value <= 0) {
+    throw new VaultSdkError("validation", `${name} must be greater than zero, received ${value}`);
+  }
+  const scaled = Math.abs(value) * 10 ** MAX_FRACTIONAL_DIGITS;
+  if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
+    throw new VaultSdkError(
+      "validation",
+      `${name} must have at most ${MAX_FRACTIONAL_DIGITS} decimal places, received ${value}`,
+    );
+  }
+  return value;
+}

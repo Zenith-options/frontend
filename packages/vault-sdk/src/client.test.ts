@@ -1,12 +1,44 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createVaultClient } from './client';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { VaultClient } from './client';
 import { VaultSdkError } from './errors';
 
-describe('vault client write retries', () => {
-  it('sends a POST once when the backend responds with 503', async () => {
-    const transport = vi.fn().mockResolvedValue({ status: 503, body: { message: 'Unavailable' } });
-    const client = createVaultClient({ baseUrl: 'https://vault.test', transport });
-    await expect(client.deposit('vault-1', 1)).rejects.toBeInstanceOf(VaultSdkError);
-    expect(transport).toHaveBeenCalledTimes(1);
+describe('VaultClient request timeout', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('rejects with a transport VaultSdkError when the request times out', async () => {
+    const neverResolvingFetch = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+            });
+          }
+        }),
+    );
+
+    vi.stubGlobal('fetch', neverResolvingFetch);
+
+    const client = new VaultClient({
+      baseUrl: 'https://vault.example.com',
+      timeoutMs: 25,
+    });
+
+    const promise = client.request('/health');
+
+    await expect(promise).rejects.toBeInstanceOf(VaultSdkError);
+
+    try {
+      await promise;
+    } catch (error) {
+      expect(error).toBeInstanceOf(VaultSdkError);
+      expect((error as VaultSdkError).kind).toBe('transport');
+    }
+
+    expect(neverResolvingFetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,6 +5,22 @@ This document is the rollout plan and rollback runbook. The default and stage ar
 recorded in `src/lib/flags/rollout.json`, which `scripts/check-flag-rollout.mjs`
 checks in CI, so changing the default requires changing that file in the same PR.
 
+> **Source of truth:** `scripts/check-flag-rollout.mjs` is the authoritative check
+> for rollout config. Every flag named in this document must appear in the config
+> it validates; run `node scripts/check-flag-rollout.mjs` before opening a PR that
+> touches flags.
+
+## Flags currently read
+
+The table below lists every flag the application reads (via the flag helper in
+`src/lib/flags/`), its default, and the surface it gates. Flags that are no longer
+referenced anywhere in `src/` have been removed.
+
+| Flag | Default | Surface gated |
+|---|---|---|
+| `vaults` | `false` | Vault listing, vault detail, and deposits (`src/lib/api/vaults.ts`); `/vaults` and `/vaults/[id]` pages. Withdrawals and held positions are never gated. |
+=======
+
 Contract state cannot be rolled back. Everything below is about the frontend
 gate and the operator actions around it.
 

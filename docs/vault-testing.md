@@ -5,13 +5,21 @@ harness for issue #203 and records what exists in this repo today, what is
 blocked on other repos, and the invariants the harness must enforce before the
 vaults flag leaves canary.
 
+## Running contract tests
+
+Run this command from the repository root:
+
+```bash
+cargo test --manifest-path contracts/Cargo.toml
+```
+
 ## Layers
 
 The vault stack runs through four layers. Each needs its own test layer:
 
 | Layer | Lives in | Status in this repo |
 |---|---|---|
-| Soroban vault contracts | Contracts repo (not here) | Not present. `contracts/` only holds `fixtures/` (API schemas) and `perf/` |
+| Soroban vault contracts | Contracts repo (not here) | Not present. the Cargo workspace lives under `contracts/` |
 | Indexer | Backend repo (not here) | Not present |
 | Vault API | Backend repo (`/api/v1/vaults`, not here) | Not present. `e2e/mockBackend.ts` has no vault routes |
 | Frontend adapter | `src/lib/api/vaults.ts` | Mock only. The `live` branch of every function throws |
@@ -60,6 +68,17 @@ collection, fee accrual, and settlement callbacks.
 Every invariant must have a deliberately failing demonstration: mutate the
 contract locally (for example, round shares up on deposit) and confirm the
 harness fails. Record the mutation next to the invariant.
+
+## Backtest script
+
+`npm run backtest:vault` replays the covered-call epoch loop over a dataset
+file (see `scripts/vault-backtest.ts` for the format). Flags:
+`--dataset <file>`, `--delta`, `--epoch-steps`, `--capacity`, `--fee-bps`,
+`--assignment rebuy|hold-cash`, `--out <file>`.
+
+Add `--dry-run` to print the result JSON and skip the `--out` write, for
+trying a parameter set without leaving artifacts. The computation is identical.
+Exit code is 0 on success.
 
 ## Blockers
 

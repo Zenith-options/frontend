@@ -35,10 +35,42 @@ the payoff diagram still uses local math (`src/lib/payoff.ts`).
 
 ```bash
 npm install
-cp .env.local.example .env.local   # see "Environment" below
+cp .env.local.example .env.local   # fill in values before the next step
 npm run dev
 # http://localhost:3000
 ```
+
+`.env.local.example` is the authoritative list of every variable the app reads.
+Copy it to `.env.local` and fill in values before running `npm run dev` —
+`src/env.ts` validates variables at startup and will throw if required ones
+are missing.
+
+Confirm `NEXT_PUBLIC_API_URL` in `.env.local` points at the backend port
+(default `http://localhost:8081`, as set in
+[`.env.local.example`](.env.local.example)). The BFF proxy
+(`src/app/api/bff/[...path]/route.ts`) forwards to that URL, so a mismatch
+makes every API call return 502.
+
+**Required for local development** (all others default to safe values or are
+optional features):
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_STELLAR_NETWORK` | `testnet` or `mainnet` |
+| `SOROBAN_RPC_URLS` | Comma-separated Soroban RPC endpoint(s). Required in production; defaults to the public testnet RPC in development. |
+
+**Required in production only** (startup fails without these):
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Backend base URL |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | Must be `testnet` or `mainnet` |
+| `NEXT_PUBLIC_STELLAR_TESTNET_CONTRACT_ID` / `NEXT_PUBLIC_STELLAR_MAINNET_CONTRACT_ID` | Contract strkey for the selected network |
+| `SOROBAN_RPC_URLS` | At least one Soroban RPC endpoint |
+
+Everything else in `.env.local.example` is optional: anchor URLs, feature
+flags, Sentry DSN, OpenTelemetry, rate-limit overrides, and signer config.
+Leave optional variables commented out to use their defaults.
 
 Configuration is validated in `src/env.ts`. Local development defaults to the
 backend at `http://localhost:8081`; production builds require an API URL,
@@ -223,6 +255,8 @@ Pages live under `src/app/[locale]/`. English is served unprefixed and
 Spanish and Portuguese at `/es/…` and `/pt/…`. See [docs/i18n.md](docs/i18n.md).
 Security headers and CSP: [docs/security-headers.md](docs/security-headers.md).
 Clear-signing: [docs/clear-signing.md](docs/clear-signing.md).
+Next.js configuration lives in a single file, `next.config.js` (headers, rewrites,
+and build settings); edit that file for any config change.
 
 ## Keyboard shortcuts
 

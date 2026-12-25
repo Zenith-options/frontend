@@ -11,6 +11,7 @@ pipeline, and branch protection setup.
 - [CI pipeline](#ci-pipeline)
 - [Bundle budgets](#bundle-budgets)
 - [Branch protection setup](#branch-protection-setup)
+- [Next.js config file (next.config.js)](#nextjs-config-file-nextconfigjs)
 - [TypeScript strictness](#typescript-strictness)
 - [Reporting a security vulnerability](#reporting-a-security-vulnerability)
 
@@ -50,15 +51,64 @@ alerts/live spot to actually load.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Next.js dev server with hot reload |
-| `npm run lint` | ESLint via `next lint` |
-| `npm run lint:ci` | Lint with `--max-warnings 0` (used in CI) |
+| `npm run lint` | ESLint via `next lint` — advisory only; warnings are allowed and it can exit zero while CI fails |
+| `npm run lint:ci` | **The CI gate** — `next lint --max-warnings 0`; any warning fails the build |
 | `npm run typecheck` | `tsc --noEmit` — no emit, just types |
-| `npm test` | Jest unit tests |
-| `npm run test:ci` | Jest with coverage (used in CI) |
+| `npm test` | Vitest — runs all unit suites once (same as `vitest run`) |
+| `npm run test:watch` | Vitest in watch mode — re-runs affected suites on file save |
 | `npm run build` | Production build (`next build`) |
-| `npm run size` | Bundle budget check against `.next/` output |
-| `npm run api:check` | Validate backend fixture contracts against Zod schemas |
-| `npm run storybook` | Storybook dev server at `:6006` |
+| `npm run start` | Serve the production build |
+
+### `npm run lint` and CI strictness
+
+`npm run lint` runs `next lint` and allows warnings — it exits zero even with
+warnings. CI runs the same ESLint configuration with `--max-warnings 0`, so
+warnings are treated as errors there and exit non-zero.
+
+**CI is the strict gate.** The `lint` job in `ci.yml` runs lint with
+`--max-warnings 0`, so a PR that introduces any ESLint warning will fail CI
+even if it passes locally with `npm run lint`.
+
+Before opening a PR, reproduce the CI check exactly:
+
+```bash
+npx next lint --max-warnings 0
+```
+
+If that exits non-zero, fix or suppress (with an inline `eslint-disable`
+comment and a reason) every reported issue before pushing.
+
+---
+
+## Scripts
+
+### `scripts/ts-ext-loader.mjs` and `scripts/register.mjs`
+
+These two files implement a Node.js ES module loader hook that resolves
+extensionless relative imports (e.g. `import foo from "./foo"`) to their
+`.ts` counterpart at runtime. This lets TypeScript source be executed directly
+by `node --test` without a prior compile step.
+
+**How to use them**
+
+Pass `register.mjs` via Node's `--import` flag when running TypeScript files
+directly under Node:
+
+```bash
+node --import ./scripts/register.mjs --test src/**/*.test.ts
+```
+
+`register.mjs` calls `register()` from `node:module` to activate
+`ts-ext-loader.mjs` as the resolver; you should never need to reference
+`ts-ext-loader.mjs` directly.
+
+**Current status**
+
+As of this writing neither file is wired up in `package.json` scripts or any
+CI workflow — `npm test` uses Vitest, which handles TypeScript natively.
+They are retained for contributors who want to run Node's built-in test runner
+against `.ts` files. If you add such a workflow, update the relevant
+`package.json` script to include `--import ./scripts/register.mjs`.
 
 ---
 
@@ -79,9 +129,9 @@ Four jobs run in **parallel**. All four must pass before a PR can be merged.
 
 | Job | Command | Failure condition |
 |---|---|---|
-| **lint** | `npm run lint:ci` | Any ESLint error or warning |
+| **lint** | `npx next lint --max-warnings 0` | Any ESLint error or warning |
 | **typecheck** | `npm run typecheck` | Any TypeScript error |
-| **unit** | `npm run test:ci` | Any failing test |
+| **unit** | `npm test` | Any failing test |
 | **build** | `npm run build` | Build failure |
 
 A coverage report artifact is uploaded on every run (14-day retention).
@@ -129,7 +179,7 @@ To check sizes locally:
 
 ```bash
 npm run build    # must run first — size-limit reads .next/
-npm run size
+npx size-limit
 ```
 
 To see what changed:
@@ -239,6 +289,25 @@ gh api \
 }
 EOF
 ```
+
+---
+
+## Next.js config file (next.config.js)
+
+The repo root contains a single Next.js config file:
+
+| File | Status |
+|---|---|
+| `next.config.js` | **The only Next.js config file — this is the file Next.js loads** |
+
+The previously duplicated `next.config.mjs` (MDX plugin setup) and
+`next.config.ts` (worker chunk-loading workaround) files were removed, and
+their unique settings were merged into `next.config.js`.
+
+If you need to change build config — headers, redirects, webpack, Sentry
+wrapping, `next-intl` plugin, MDX, or worker chunk loading — edit
+**`next.config.js`** only. Do not add a second `next.config.*` file; Next.js
+loads only one and the precedence is not obvious.
 
 ---
 

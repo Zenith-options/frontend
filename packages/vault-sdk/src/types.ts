@@ -95,3 +95,13 @@ export interface WithdrawResult {
   /** True when the shares are queued for the next epoch end. */
   queued: boolean;
 }
+
+/** Options accepted by the vault SDK client constructor. */
+export interface VaultClientOptions {
+  /**
+   * Per-request timeout in milliseconds. Each request is aborted via
+   * `AbortSignal.timeout` once this elapses, and the abort is surfaced as a
+   * `VaultSdkError`. Defaults to `DEFAULT_VAULT_TIMEOUT_MS` (10_000 ms).
+   */
+  timeoutMs?: number;
+}

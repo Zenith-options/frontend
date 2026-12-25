@@ -3,6 +3,7 @@ import { parseEnv } from "./env-schema.cjs";
 const parsed = parseEnv({
   NODE_ENV: process.env.NODE_ENV,
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+  NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL,
   NEXT_PUBLIC_STELLAR_NETWORK: process.env.NEXT_PUBLIC_STELLAR_NETWORK,
   NEXT_PUBLIC_STELLAR_TESTNET_CONTRACT_ID: process.env.NEXT_PUBLIC_STELLAR_TESTNET_CONTRACT_ID,
   NEXT_PUBLIC_STELLAR_MAINNET_CONTRACT_ID: process.env.NEXT_PUBLIC_STELLAR_MAINNET_CONTRACT_ID,
@@ -60,6 +61,7 @@ const parsed = parseEnv({
 export const env = {
   ...parsed,
   NEXT_PUBLIC_API_URL: parsed.NEXT_PUBLIC_API_URL ?? "http://localhost:8081",
+  NEXT_PUBLIC_BACKEND_URL: parsed.NEXT_PUBLIC_BACKEND_URL,
   NEXT_PUBLIC_STELLAR_NETWORK: parsed.NEXT_PUBLIC_STELLAR_NETWORK ?? "testnet",
   NEXT_PUBLIC_APP_VERSION: parsed.NEXT_PUBLIC_APP_VERSION ?? "0.1.0",
   NEXT_PUBLIC_BUILD_SHA: parsed.NEXT_PUBLIC_BUILD_SHA ?? "local",
@@ -446,7 +448,11 @@ function parseRpcUrls(raw: string | undefined, fallback: string): string[] {
 
 if (isProduction && (parsed.SOROBAN_RPC_URLS === undefined || parsed.SOROBAN_RPC_URLS.trim() === "")) {
   throw new Error(
-    "SOROBAN_RPC_URLS is required in production: configure a comma-separated list of Soroban RPC endpoints",
+    [
+      "Missing required environment variable: SOROBAN_RPC_URLS",
+      "SOROBAN_RPC_URLS must be set to a comma-separated list of Soroban RPC endpoints in production.",
+      "Copy .env.local.example to .env.local and set SOROBAN_RPC_URLS.",
+    ].join("\n"),
   );
 }
 
