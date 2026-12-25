@@ -56,6 +56,25 @@ The log shows every operator action for the selected vault: time, actor, vault,
 action, before, and after. The newest entry is first. Entries are written by the
 backend, not the console.
 
+## Alert names
+
+The table maps every Prometheus alert to the step it drives here. Alert rules
+and runbooks live in [vault-alerts.md](./vault-alerts.md).
+
+| Alert | Severity | What to do |
+| --- | --- | --- |
+| `VaultEpochCloseDelayed` | warning | Check keeper logs; wait up to 15m before escalating. |
+| `VaultEpochCloseStalled` | critical | Pause the vault (step 2 below); restart the close keeper. |
+| `VaultRedemptionQueueSlow` | warning | Check processor; inspect queue depth via the dashboard. |
+| `VaultRedemptionQueueStalled` | critical | Pause the vault; escalate to treasury before bypassing the queue. |
+| `VaultApiErrorRateHigh` | warning | Check recent deploys; monitor error rate trend. |
+| `VaultApiErrorRateCritical` | critical | Roll back the last deploy per RELEASING.md; page platform on-call. |
+| `VaultApiLatencyHigh` | warning | Check indexer lag and DB query latency. |
+| `VaultIndexerLagHigh` | warning | Restart the indexer; switch to a backup RPC endpoint if throttled. |
+| `VaultIndexerLagCritical` | critical | Pause vault if NAV reads are stale; restart the indexer. |
+| `VaultNavDriftHigh` | warning | Re-run reconciliation after confirming indexer is current. |
+| `VaultNavDriftCritical` | critical | Pause the vault immediately; do not allow deposits or epoch closes. |
+
 ## Incident checklist
 
 1. Check state age. If the indexer is stale, refresh and wait.

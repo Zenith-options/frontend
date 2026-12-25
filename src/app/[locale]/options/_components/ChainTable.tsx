@@ -78,7 +78,7 @@ const ChainRowMemo = memo(function ChainRowMemo({
         }
       }}
     >
-      <td className="cc" role="gridcell" aria-label={`${label}, volume ${vol}`}>{vol}</td>
+<td className="cc" role="gridcell" aria-label={`${label}, volume ${vol}`}>{vol}</td>
       <td className="cc" role="gridcell" aria-label={`${label}, open interest ${oi}`}>{oi.toLocaleString()}</td>
       <td
         className={`cc tradeable call ${FOCUS}`}
@@ -87,7 +87,7 @@ const ChainRowMemo = memo(function ChainRowMemo({
         title="Click to write (sell)"
 aria-label={`${label}, call bid, write (sell) — Write call at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "call", mode: "write" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "write" }); } }}
+onKeyDown={onKey(() => setTrade({ row, side: "call", mode: "write" }))}
       >
 {fmtN(Math.max(0, callPremium - sp))}
       </td>
@@ -98,7 +98,7 @@ aria-label={`${label}, call bid, write (sell) — Write call at strike ${fmtK(ro
         title="Click to buy"
 aria-label={`${label}, call ask, buy — Buy call at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "call", mode: "buy" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "buy" }); } }}
+onKeyDown={onKey(() => setTrade({ row, side: "call", mode: "buy" }))}
       >
 {fmtN(callPremium + sp)}
       </td>
@@ -115,7 +115,7 @@ aria-label={`${label}, call ask, buy — Buy call at strike ${fmtK(row.strike)}`
         title="Click to buy"
 aria-label={`${label}, put ask, buy — Buy put at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "put", mode: "buy" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "buy" }); } }}
+onKeyDown={onKey(() => setTrade({ row, side: "put", mode: "buy" }))}
       >
 {fmtN(putPremium + sp)}
       </td>
@@ -126,7 +126,7 @@ aria-label={`${label}, put ask, buy — Buy put at strike ${fmtK(row.strike)}`}
         title="Click to write (sell)"
 aria-label={`${label}, put bid, write (sell) — Write put at strike ${fmtK(row.strike)}`}
         onClick={() => setTrade({ row, side: "put", mode: "write" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "write" }); } }}
+onKeyDown={onKey(() => setTrade({ row, side: "put", mode: "write" }))}
       >
 {fmtN(Math.max(0, putPremium - sp))}
       </td>
