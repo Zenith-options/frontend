@@ -10,6 +10,8 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ path: string[] }> | { path: string[] } };
 
+const IDEMPOTENT_METHODS = new Set(["GET", "HEAD"]);
+
 // Structured logger convention used across the repo: a single JSON line on
 // stderr so it is picked up by the platform log collector.
 function logUpstreamFailure(entry: {
@@ -29,12 +31,14 @@ function logUpstreamFailure(entry: {
 async function handle(req: Request, { params }: Ctx): Promise<Response> {
   const { path } = await params;
   const segments = path ?? [];
+  const method = req.method.toUpperCase();
+  const allowRetry = IDEMPOTENT_METHODS.has(method);
   // Upstream URL path without the query string.
   const upstreamPath = `/${segments.join("/")}`;
   const startedAt = Date.now();
 
   try {
-    const res = await proxy(req, segments);
+    const res = await proxy(req, segments, { retryOn5xx: allowRetry });
     if (res.status >= 500) {
       logUpstreamFailure({
         path: upstreamPath,
