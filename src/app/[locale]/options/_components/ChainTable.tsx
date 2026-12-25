@@ -21,28 +21,53 @@ const onKey = (fn: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
 void onKey;
 
 // ─── Memoized row ─────────────────────────────────────────────────────────────
-// Each strike row is memoized: only re-renders when its own `row` object
-// identity changes (the chain hook uses mergeChain structural-sharing so
-// unchanged strikes keep their object identity across repaints).
+// Each strike row is memoized and receives only its own primitive quote fields
+// (strike, bid/ask premiums, IVs, ITM flags) plus the ATM flag. The custom
+// comparator ignores the parent chain reference, so spot ticks that leave a
+// strike's quote unchanged skip reconciliation entirely.
 interface RowProps {
-  row: ChainRow;
+  strike: number;
+  callPremium: number;
+  callIv: number;
+  putPremium: number;
+  putIv: number;
+  itmCall: boolean;
+  itmPut: boolean;
   isAtm: boolean;
   setTrade: (t: TradeState) => void;
 }
 
-const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowProps) {
-  const sp = Math.max(0.00001, row.call.premium * 0.003);
-  const vol = Math.round(seededRandom(row.strike * 1000) * 200 + 20);
-  const oi = Math.round(seededRandom(row.strike * 1000 + 7) * 5000 + 100);
-  const label = chainRowLabel(row);
-  const activate = () => setTrade({ row, side: "call", mode: "buy" });
+const ChainRowMemo = memo(function ChainRowMemo({
+  strike,
+  callPremium,
+  callIv,
+  putPremium,
+  putIv,
+  itmCall,
+  itmPut,
+  isAtm,
+  setTrade,
+}: RowProps) {
+  const sp = Math.max(0.00001, callPremium * 0.003);
+  const vol = Math.round(seededRandom(strike * 1000) * 200 + 20);
+  const oi = Math.round(seededRandom(strike * 1000 + 7) * 5000 + 100);
+  const label = chainRowLabel({ strike, call: { premium: callPremium, iv: callIv }, put: { premium: putPremium, iv: putIv }, itmCall, itmPut });
+  // Rebuild the row payload only when a trade is actually clicked.
+  const makeRow = (): ChainRow => ({
+    strike,
+    call: { premium: callPremium, iv: callIv },
+    put: { premium: putPremium, iv: putIv },
+    itmCall,
+    itmPut,
+  });
+  const activate = () => setTrade({ row: makeRow(), side: "call", mode: "buy" });
   return (
-    <tr
-      key={row.strike}
+<tr
+      key={strike}
       role="row"
       tabIndex={0}
       aria-label={label}
-      className={`chain-row${row.itmCall ? " itm-call" : ""}${row.itmPut ? " itm-put" : ""} ${FOCUS}`}
+      className={`chain-row${itmCall ? " itm-call" : ""}${itmPut ? " itm-put" : ""} ${FOCUS}`}
       style={{ background: isAtm ? "var(--atm-dim)" : undefined }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -58,59 +83,69 @@ const ChainRowMemo = memo(function ChainRowMemo({ row, isAtm, setTrade }: RowPro
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
-        aria-label={`${label}, call bid, write (sell)`}
-        onClick={() => setTrade({ row, side: "call", mode: "write" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "write" }); } }}
+aria-label={`${label}, call bid, write (sell)`}
+        onClick={() => setTrade({ row: makeRow(), side: "call", mode: "write" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "call", mode: "write" }); } }}
       >
-        {fmtN(Math.max(0, row.call.premium - sp))}
+{fmtN(Math.max(0, callPremium - sp))}
       </td>
       <td
         className={`cc tradeable call ${FOCUS}`}
         role="button"
         tabIndex={0}
         title="Click to buy"
-        aria-label={`${label}, call ask, buy`}
-        onClick={() => setTrade({ row, side: "call", mode: "buy" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "call", mode: "buy" }); } }}
+aria-label={`${label}, call ask, buy`}
+        onClick={() => setTrade({ row: makeRow(), side: "call", mode: "buy" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "call", mode: "buy" }); } }}
       >
-        {fmtN(row.call.premium + sp)}
+{fmtN(callPremium + sp)}
       </td>
-      <td className="cc brand" role="gridcell" aria-label={`${label}, call implied volatility ${(row.call.iv * 100).toFixed(1)} percent`}>{(row.call.iv * 100).toFixed(1)}</td>
+      <td className="cc brand" role="gridcell" aria-label={`${label}, call implied volatility ${(callIv * 100).toFixed(1)} percent`}>{(callIv * 100).toFixed(1)}</td>
       <th scope="row" className={`strike-cell${isAtm ? " atm" : ""}`} aria-label={`${label}${isAtm ? ", at the money" : ""}`}>
-        {fmtK(row.strike)}
+        {fmtK(strike)}
         {isAtm && <div style={{ fontSize: 7, marginTop: 1, opacity: 0.6 }}>ATM</div>}
       </th>
-      <td className="cc brand" role="gridcell" aria-label={`${label}, put implied volatility ${(row.put.iv * 100).toFixed(1)} percent`}>{(row.put.iv * 100).toFixed(1)}</td>
+<td className="cc brand" role="gridcell" aria-label={`${label}, put implied volatility ${(putIv * 100).toFixed(1)} percent`}>{(putIv * 100).toFixed(1)}</td>
       <td
         className={`cc tradeable put ${FOCUS}`}
         role="button"
         tabIndex={0}
         title="Click to buy"
-        aria-label={`${label}, put ask, buy`}
-        onClick={() => setTrade({ row, side: "put", mode: "buy" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "buy" }); } }}
+aria-label={`${label}, put ask, buy`}
+        onClick={() => setTrade({ row: makeRow(), side: "put", mode: "buy" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "put", mode: "buy" }); } }}
       >
-        {fmtN(row.put.premium + sp)}
+{fmtN(putPremium + sp)}
       </td>
       <td
         className={`cc tradeable put ${FOCUS}`}
         role="button"
         tabIndex={0}
         title="Click to write (sell)"
-        aria-label={`${label}, put bid, write (sell)`}
-        onClick={() => setTrade({ row, side: "put", mode: "write" })}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row, side: "put", mode: "write" }); } }}
+aria-label={`${label}, put bid, write (sell)`}
+        onClick={() => setTrade({ row: makeRow(), side: "put", mode: "write" })}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTrade({ row: makeRow(), side: "put", mode: "write" }); } }}
       >
-        {fmtN(Math.max(0, row.put.premium - sp))}
+{fmtN(Math.max(0, putPremium - sp))}
       </td>
       <td className="cc" role="gridcell" aria-label={`${label}, open interest ${oi}`}>{oi.toLocaleString()}</td>
       <td className="cc" role="gridcell" aria-label={`${label}, volume ${vol}`}>{vol}</td>
     </tr>
   );
 },
-// Custom comparator: skip re-render when row identity and ATM flag are unchanged.
-// setTrade is stable (useCallback in the parent) so comparing it is optional but safe.
-(prev, next) => prev.row === next.row && prev.isAtm === next.isAtm && prev.setTrade === next.setTrade);
+// Custom comparator: compare only the fields the row renders (strike, bid/ask
+// premiums, IVs, ITM flags) plus the ATM flag and the stable setTrade callback.
+// The parent chain object reference is never compared.
+(prev, next) =>
+  prev.strike === next.strike &&
+  prev.callPremium === next.callPremium &&
+  prev.callIv === next.callIv &&
+  prev.putPremium === next.putPremium &&
+  prev.putIv === next.putIv &&
+  prev.itmCall === next.itmCall &&
+  prev.itmPut === next.itmPut &&
+  prev.isAtm === next.isAtm &&
+  prev.setTrade === next.setTrade);
 
 // ─── Table ─────────────────────────────────────────────────────────────────────
 function ChainTableImpl({ chain, chainLoading, setTrade, market }: Props) {
@@ -153,9 +188,15 @@ function ChainTableImpl({ chain, chainLoading, setTrade, market }: Props) {
           </thead>
           <tbody>
             {chain.map((row, i) => (
-              <ChainRowMemo
+              <ChainRow
                 key={row.strike}
-                row={row}
+                strike={row.strike}
+                callPremium={row.call.premium}
+                callIv={row.call.iv}
+                putPremium={row.put.premium}
+                putIv={row.put.iv}
+                itmCall={row.itmCall}
+                itmPut={row.itmPut}
                 isAtm={i === atmIdx}
                 setTrade={setTrade}
               />

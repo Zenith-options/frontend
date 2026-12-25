@@ -1,3 +1,15 @@
+/**
+ * AUTHORITATIVE SOURCE OF TRUTH for the environment variable list and its
+ * validation rules.
+ *
+ * This file is plain CommonJS so it can be loaded both by the Next.js config
+ * (before any TypeScript transpilation) and by the app at runtime.
+ *
+ * `src/env.ts` is a thin typed wrapper around this schema: it must pass every
+ * variable declared here through `parseEnv` and must not declare variables
+ * that are absent from this file. When adding or removing an environment
+ * variable, change this file first, then update `src/env.ts` to match.
+ */
 const { z } = require("zod");
 
 const STELLAR_STRKEY_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
