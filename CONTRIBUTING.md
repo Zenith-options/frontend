@@ -298,11 +298,7 @@ A repo admin can apply them at:
 | Require a pull request before merging | ✅ | No direct pushes to `main` |
 | Required approvals | **1** (or 2 for prod-sensitive changes) | Peer review |
 | Dismiss stale reviews on new push | ✅ | Re-review after each fixup |
-| Require status checks to pass before merging | ✅ | Gates on CI |
-| **Required status checks** | See below | Block merges on failures |
-| Require branches to be up to date before merging | ✅ | Prevent stale PRs |
-| Require linear history | ✅ (optional) | Cleaner git log |
-| Do not allow bypassing the above settings | ✅ | Admins too |
+| Require status checks to pass before m
 
 ### Required status checks to add
 

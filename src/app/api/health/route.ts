@@ -26,13 +26,21 @@ function checkConfig(): DependencyReport {
   return { status: "ok" };
 }
 
+type CheckStatus = "ok" | "fail";
+
+interface DependencyCheck {
+  status: CheckStatus;
+  latencyMs: number;
+  error?: string;
+
 /**
  * GET /api/health
  *
  * Checks the backend health endpoint and reflects the result to the caller.
  * Returns 200 when the backend is reachable and healthy, 503 otherwise.
- * The response body always includes `status`, `backend_status`,
- * `dependencies` (per-dependency status) and, on failure, `error`.
+* The response body always includes `status`, `backend_status`,
+ * `dependencies` (per-dependency status), a per-dependency `checks` object,
+ * and, on failure, `error`.
  * Load balancers and Docker HEALTHCHECK use the HTTP status code.
  *
  * Contract: docs/on-call.md — the `/api/health` response is consumed by
@@ -41,6 +49,8 @@ function checkConfig(): DependencyReport {
 export async function GET() {
   let backendStatus: DependencyStatus = "ok";
   let errorMessage: string | null = null;
+  const startedAt = Date.now();
+  let backendCheck: DependencyCheck;
 
   const configReport = checkConfig();
 
@@ -60,9 +70,12 @@ export async function GET() {
       clearTimeout(timer);
     }
 
+    const latencyMs = Date.now() - startedAt;
+
     if (response.ok) {
       backendStatus = "ok";
-      const healthy = configReport.status === "ok";
+const healthy = configReport.status === "ok";
+      backendCheck = { status: "ok", latencyMs };
       return NextResponse.json(
         {
           status: healthy ? "ok" : "error",
@@ -71,6 +84,7 @@ export async function GET() {
             backend: { status: backendStatus },
             config: configReport,
           },
+          checks: { backend: backendCheck },
           ...(healthy ? {} : { error: configReport.detail ?? "Configuration error" }),
         },
         { status: healthy ? 200 : 503 },
@@ -79,7 +93,9 @@ export async function GET() {
 
     backendStatus = "error";
     errorMessage = `Backend responded with HTTP ${response.status}`;
+    backendCheck = { status: "fail", latencyMs, error: errorMessage };
   } catch (err: unknown) {
+    const latencyMs = Date.now() - startedAt;
     backendStatus = "unreachable";
     if (err instanceof Error) {
       errorMessage = err.name === "AbortError"
@@ -88,16 +104,23 @@ export async function GET() {
     } else {
       errorMessage = "Unknown error reaching backend";
     }
+    backendCheck = { status: "fail", latencyMs, error: errorMessage };
   }
 
+  const checks: Record<string, DependencyCheck> = { backend: backendCheck };
+  const overallStatus = Object.values(checks).every((c) => c.status === "ok")
+    ? "ok"
+    : "error";
+
   return NextResponse.json(
-    {
-      status: "error",
+{
+      status: overallStatus,
       backend_status: backendStatus,
       dependencies: {
         backend: { status: backendStatus, detail: errorMessage ?? undefined },
         config: configReport,
       },
+      checks,
       error: errorMessage,
     },
     { status: 503 },
