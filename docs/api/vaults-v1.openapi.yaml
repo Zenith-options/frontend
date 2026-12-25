@@ -89,6 +89,17 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/VaultId" }
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: |
+            Client-generated idempotency key (UUID v4 recommended). The vault SDK
+            (`packages/vault-sdk/src/client.ts`) sends this header on every deposit
+            request so a legitimately retried deposit is not double-submitted.
+            When the same key is received for a request that has already been
+            processed, the server returns the original response without re-executing
+            the deposit.
+          schema: { type: string, maxLength: 128 }
       requestBody:
         required: true
         content:
